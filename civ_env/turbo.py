@@ -15,13 +15,18 @@ def build_dosbox_config(
     output_path: Union[str, Path],
     *,
     cycles: str = "max",
+    output: str = "surface",
     frameskip: int = 0,
     mute_audio: bool = True,
 ) -> Path:
-    """Write a derived DOSBox config tuned for fast, crisp vision automation."""
+    """Write a derived DOSBox config tuned for fast, crisp vision automation.
+
+    Uses ``output=surface`` by default so background ``PrintWindow`` capture
+    receives crisp ``normal2x`` pixel buffers without OpenGL blank frames.
+    """
     text = Path(base_config).read_text(encoding="utf-8", errors="ignore")
     overrides = {
-        "output": "openglnb",
+        "output": str(output),
         "autolock": "false",
         "cycles": str(cycles),
         "frameskip": str(int(frameskip)),

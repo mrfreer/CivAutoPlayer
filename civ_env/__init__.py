@@ -19,17 +19,21 @@ from civ_env.minimap import decode_minimap, register_minimap
 from civ_env.panel import decode_panel, normalize_frame
 from civ_env.city_screen import decode_city_screen, pop_to_city_size
 from civ_env.screen import classify_screen, observe_frame
+from civ_env.tiles import locate_blinking_unit, scan_viewport_tiles
 from civ_env.turbo import build_dosbox_config
+from civ_env.controller import ControllerStop, VisionController
 
 __all__ = [
     "ActionResult",
     "ActionStatus",
     "ActiveUnitReading",
     "CityScreenReading",
+    "ControllerStop",
     "MinimapReading",
     "PanelReading",
     "ScreenKind",
     "TileSummary",
+    "VisionController",
     "VisionObservation",
     "decode_minimap",
     "register_minimap",
@@ -39,5 +43,7 @@ __all__ = [
     "pop_to_city_size",
     "classify_screen",
     "observe_frame",
+    "locate_blinking_unit",
+    "scan_viewport_tiles",
     "build_dosbox_config",
 ]

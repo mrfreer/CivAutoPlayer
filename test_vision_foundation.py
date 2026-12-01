@@ -162,7 +162,7 @@ class PureVisionDecoderTests(unittest.TestCase):
             base.write_text("[sdl]\noutput=surface\nautolock=true\n\n[cpu]\ncycles=fixed 10000\n", encoding="utf-8")
             out = build_dosbox_config(base, Path(tmp) / "turbo.conf", cycles="max", mute_audio=True)
             txt = out.read_text(encoding="utf-8")
-            self.assertIn("output=openglnb", txt)
+            self.assertIn("output=surface", txt)
             self.assertIn("autolock=false", txt)
             self.assertIn("cycles=max", txt)
             self.assertIn("nosound=true", txt)
