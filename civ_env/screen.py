@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
+import numpy as np
 from PIL import Image
 
 import diplomacy
@@ -15,6 +16,7 @@ import menus
 import production
 import quiz
 import scene_recognition
+from civ_env.advisors import is_f1_city_status, is_f6_science_report
 from civ_env.city_screen import decode_city_screen, is_city_screen
 from civ_env.minimap import decode_minimap
 from civ_env.panel import decode_panel, is_map_panel_present, normalize_frame
@@ -72,15 +74,19 @@ def _has_white_popup(px) -> bool:
 
 
 def _has_green_note_box(px) -> bool:
-    """Detect Civ I's bright-green-bordered '--- CIVILIZATION NOTE ---' banner."""
-    # Top/bottom bright-green border lines (~(97,227,101)) span ~200px horizontally across x=56..264.
+    """Detect Civ I's green or red-bordered '--- CIVILIZATION NOTE ---' banners."""
+    # Bright-green (~(97,227,101)) or bright-red (~(247,85,85)) horizontal border lines
+    # span ~200px across x=56..264 in y=12..42.
     for y in range(12, 42):
         bright_green = 0
+        bright_red = 0
         for x in range(56, 265, 2):
             r, g, b = px[x, y]
             if r < 130 and g > 200 and 70 <= b <= 140:
                 bright_green += 1
-        if bright_green >= 70:
+            elif r > 200 and g < 110 and b < 110:
+                bright_red += 1
+        if bright_green >= 70 or bright_red >= 70:
             return True
     return False
 
@@ -112,18 +118,59 @@ def _is_danger_fullscreen(frame: _PixelFrame) -> bool:
 
 
 def _is_palace_screen(frame: _PixelFrame) -> bool:
-    """Detect Civ I's Palace improvement prompt ('Which section shall we improve?')."""
+    """Detect Civ I's Palace improvement screens ('Which section...', 'Select new section.')."""
     for ink in ((255, 255, 255), (235, 235, 235)):
-        if menus.find_text(frame, "section", x0=30, x1=260, y0=12, y1=40, ink=ink) is not None:
+        if menus.find_text(frame, "section", x0=30, x1=260, y0=0, y1=40, ink=ink) is not None:
             return True
-        if menus.find_text(frame, "architecture", x0=20, x1=300, y0=12, y1=60, ink=ink) is not None:
+        if menus.find_text(frame, "architecture", x0=20, x1=300, y0=0, y1=60, ink=ink) is not None:
             return True
+    return False
+
+
+def _is_spaceship_screen(frame: _PixelFrame) -> bool:
+    """Detect Civ I's Spaceship assembly/launch screen (black spacefield + Space Ship text)."""
+    arr = np.asarray(frame.img)
+    dark_frac = float((arr[::4, ::4].max(axis=2) <= 20).mean())
+    if dark_frac < 0.45:
+        return False
+    for ink in ((235, 235, 235), (255, 255, 255), (12, 227, 235), (255, 255, 85)):
+        if menus.find_text(frame, "Space Ship", x0=20, x1=300, y0=0, y1=40, ink=ink) is not None:
+            return True
+        if menus.find_text(frame, "STRUCTURAL", x0=0, x1=318, y0=120, y1=196, ink=ink) is not None:
+            return True
+    return False
+
+
+def _is_victory_screen(frame: _PixelFrame) -> bool:
+    """Detect Alpha Centauri spaceship arrival or Conquest victory screen."""
+    for ink in ((255, 255, 255), (235, 235, 235), (255, 255, 85), menus.INK):
+        if menus.find_text(frame, "Alpha Centauri", x0=0, x1=318, y0=0, y1=196, ink=ink) is not None:
+            return True
+        if menus.find_text(frame, "conquered the", x0=0, x1=318, y0=0, y1=196, ink=ink) is not None:
+            return True
+    return False
+
+
+def _is_newspaper_or_continue(frame: _PixelFrame) -> bool:
+    """Detect Civ I's half-screen Newspaper ('EXTRA!') or 'Press any key to continue.'."""
+    arr = np.asarray(frame.img)
+    top = arr[:96:4, ::4, :]
+    bot = arr[104::4, ::4, :]
+    top_light = float(((top[:, :, 0] >= 225) & (top[:, :, 1] >= 225) & (top[:, :, 2] >= 225)).mean())
+    bot_light = float(((bot[:, :, 0] >= 225) & (bot[:, :, 1] >= 225) & (bot[:, :, 2] >= 225)).mean())
+    if top_light >= 0.70 and bot_light < 0.40:
+        return True
+    if menus.find_text(frame, "Press any key", x0=60, x1=260, y0=100, y1=180, ink=(235, 235, 235)) is not None:
+        return True
     return False
 
 
 def classify_screen(img: Image.Image) -> ScreenKind:
     """Classify a single 320x200 Civ I frame into an explicit ScreenKind."""
     frame = _PixelFrame(img)
+    # Check dark-grey F1 City Status before transition-fade check (F1 uses (77,77,77) bg).
+    if is_f1_city_status(frame.img):
+        return ScreenKind.ADVISOR_F1
     if _is_transition_frame(frame.img):
         return ScreenKind.TRANSITION
 
@@ -136,8 +183,22 @@ def classify_screen(img: Image.Image) -> ScreenKind:
     if not map_panel:
         if scene_recognition.ending(frame) is not None:
             return ScreenKind.DEFEAT
+        if _is_victory_screen(frame):
+            return ScreenKind.VICTORY
+        if _is_spaceship_screen(frame):
+            return ScreenKind.SPACESHIP
         if is_city_screen(frame.img):
+            # A short Production Menu opened via CHANGE leaves the bottom-left blue panel
+            # and red EXIT button visible behind the grey dialog box — check menu first!
+            if _has_map_overlay_pixels(frame.px):
+                prod = production.read_menu(frame)
+                if prod is not None and prod[1]:
+                    return ScreenKind.PRODUCTION_MENU
             return ScreenKind.CITY
+        if is_f1_city_status(frame.img):
+            return ScreenKind.ADVISOR_F1
+        if is_f6_science_report(frame.img):
+            return ScreenKind.ADVISOR_F6
         if _is_danger_fullscreen(frame):
             return ScreenKind.POPUP
         if _is_palace_screen(frame):
@@ -151,6 +212,8 @@ def classify_screen(img: Image.Image) -> ScreenKind:
         if diplomacy.is_scene(frame):
             return ScreenKind.DIPLOMACY
         if scene_recognition.informational(frame) is not None:
+            return ScreenKind.INFORMATIONAL
+        if _is_newspaper_or_continue(frame):
             return ScreenKind.INFORMATIONAL
 
     # 2. Structured menus (can appear over map or city screen)

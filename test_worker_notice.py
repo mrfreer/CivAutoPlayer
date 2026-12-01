@@ -52,7 +52,7 @@ class WorkerNoticeTests(unittest.TestCase):
 
     def test_other_saved_scenes_do_not_match_notice_header(self):
         for path in FIXTURES.glob('*.png'):
-            if path.name in ('irrigation_civilization_note.png','irrigation_complete_note.png','failure_id_worker.png'):continue
+            if path.name in ('irrigation_civilization_note.png','irrigation_complete_note.png','failure_id_worker.png','zoc_red_note.png'):continue
             with Image.open(path) as im:
                 if im.width*200!=im.height*320:continue
                 self.assertIsNone(N.signature(Frame(im.convert('RGB').resize((320,200),0))),path.name)

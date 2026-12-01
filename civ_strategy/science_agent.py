@@ -73,6 +73,7 @@ class ScienceAgentState:
     last_heading: Optional[Tuple[int, int]] = None
     turns_since_founding: int = 0
     blocked_dirs: set[Tuple[int, int]] = field(default_factory=set)
+    blocked_orders: set[str] = field(default_factory=set)
 
 
 def determine_posture(
@@ -207,7 +208,8 @@ def choose_production(
     )
     opt_set = set(options)
     best_def = _best_available(DEFENDER_ORDER, options)
-    city_defs = st.defenders_built_by_city.get(city_name, 0)
+    city_key = city_name.strip().title()
+    city_defs = st.defenders_built_by_city.get(city_key, st.defenders_built_by_city.get(city_name, 0))
 
     # 1. Immediate happiness relief
     if in_disorder:
@@ -232,15 +234,14 @@ def choose_production(
         if parts.get("SS Structural", 0) < 15 and "SS Structural" in opt_set:
             return "SS Structural", "space_race_structural"
 
-    # 4. Early expansion: grow to target_cities (never starve size-1 cities)
+    # 4. Early expansion: grow rapidly to target_cities (never starve size-1 cities)
     if (
         "Settlers" in opt_set
         and city_size >= 2
         and num_cities < st.target_cities
-        and (posture == EmpirePosture.EARLY_EXPANSION or st.settlers_built < st.target_cities + 2)
     ):
-        # Capital builds a Temple/Library/second guard interspersed with expansion
-        if not (is_capital and city_size >= 4 and "Library" in opt_set):
+        # Always expand to at least 4 cities before pausing capital Settlers for Library
+        if num_cities < 4 or not (is_capital and city_size >= 5 and "Library" in opt_set):
             return "Settlers", "science_empire_expansion"
 
     # 5. Core Science & Economy multipliers (authentic Civ I buildings only)
@@ -267,8 +268,10 @@ def choose_production(
     # Prioritize Aqueduct when city nears the Civ I size-10 cap
     if city_size >= 8 and "Aqueduct" in opt_set:
         return "Aqueduct", "city_size_cap_aqueduct"
-    # Prioritize Temple when growing under Monarchy/Republic
-    if city_size >= 3 and "Temple" in opt_set:
+    # Prioritize Library first for science velocity, then Temple for larger cities
+    if "Library" in opt_set:
+        return "Library", "science_multiplier_library"
+    if city_size >= 4 and "Temple" in opt_set:
         return "Temple", "growth_happiness_temple"
 
     # 6. High-value Science/Empire Wonders in developed cities
@@ -294,6 +297,63 @@ def choose_production(
         if opt != "Palace":
             return opt, "generic_available_fallback"
     return options[0], "only_option_fallback"
+
+
+def should_switch_production(
+    city_name: str,
+    current_prod: Optional[str],
+    *,
+    city_size: int,
+    num_cities: int,
+    shields: Optional[int] = None,
+    cost: Optional[int] = None,
+    turn: int = 0,
+    known_techs: Iterable[str] = (),
+    state: Optional[ScienceAgentState] = None,
+) -> Tuple[bool, str]:
+    """Decide from F1 City Status whether a city should switch off its current build.
+
+    In Civ I, cities that finish a unit silently repeat that unit forever
+    (e.g., churning Militia indefinitely). Switching via F1 breaks that loop
+    without throwing away heavily invested Wonders or buildings.
+    """
+    if not current_prod:
+        return False, "unknown_current_build"
+    st = state or ScienceAgentState()
+    techs = set(known_techs)
+
+    # Never interrupt a Spaceship part or Apollo Program!
+    if current_prod in CIV1_SPACESHIP_PARTS or current_prod == "Apollo Program":
+        return False, "preserve_space_race"
+
+    # Never interrupt an almost-finished building/wonder (>40% invested)
+    if (
+        current_prod in (set(CIV1_BUILDINGS) | set(CIV1_WONDERS))
+        and shields is not None
+        and cost
+        and shields * 10 >= cost * 4
+    ):
+        return False, "preserve_invested_project"
+
+    # Space Race: switch any non-space city onto Apollo / SS parts!
+    if "Space Flight" in techs:
+        return True, "switch_to_space_race"
+
+    # Endless Militia / Phalanx loop once city has a garrison (or past turn 12)
+    if current_prod in ("Militia", "Phalanx", "Legion"):
+        has_garrison = (
+            st.defenders_built_by_city.get(city_name, 0) >= 1
+            or city_size >= 2
+            or turn >= 12
+        )
+        if has_garrison:
+            return True, f"break_unit_repeat:{current_prod}"
+
+    # Stop endless Settlers once expansion target is reached (unless low investment)
+    if current_prod == "Settlers" and num_cities >= st.target_cities and (shields or 0) <= 10:
+        return True, "expansion_target_reached"
+
+    return False, "keep_current_build"
 
 
 def choose_unit_action(
@@ -400,39 +460,51 @@ def choose_unit_action(
             st.turns_since_founding += 1
             return explore_step(allow_ocean=False)
 
-        # Expansion city founding: >= 4 tiles from any visible city on good land
-        if num_cities < st.target_cities and nearest_city_dist >= 4 and terrain in GOOD_CITY_TERRAIN:
-            return "b", "found_expansion_city"
+        # Expansion city founding FIRST while below target_cities!
+        if num_cities < st.target_cities:
+            can_found_here = (
+                (nearest_city_dist >= 4 and (terrain in GOOD_CITY_TERRAIN or terrain == "Forest"))
+                or (nearest_city_dist >= 3 and st.turns_since_founding >= 5 and terrain in GOOD_CITY_TERRAIN)
+            )
+            if can_found_here and (here is None or not here.is_city) and "b" not in st.blocked_orders:
+                st.turns_since_founding = 0
+                return "b", "found_expansion_city"
+            st.turns_since_founding += 1
+            if visible_cities:
+                best_far = None
+                for (dx, dy), key in DIR_TO_KEY.items():
+                    if (dx, dy) in st.blocked_dirs:
+                        continue
+                    nc, nr = unit_col + dx, unit_row + dy
+                    t = tile_map.get((nc, nr))
+                    if t is None or (t.explored and t.is_ocean) or t.is_city:
+                        continue
+                    min_d = min(chebyshev((nc, nr), c) for c in visible_cities)
+                    momentum = 0.5 if st.last_heading == (dx, dy) else 0.0
+                    score = min_d + momentum
+                    if best_far is None or score > best_far[0]:
+                        best_far = (score, key, (dx, dy))
+                if best_far is not None:
+                    st.last_heading = best_far[2]
+                    return best_far[1], "settler_seek_city_site"
+            return explore_step(allow_ocean=False)
 
-        # Infrastructure near cities: Roads -> Railroads -> Irrigation -> Mines
+        # Once expansion target is reached, improve infrastructure near cities:
+        # Roads -> Railroads -> Irrigation -> Mines
+        # Authentic 1991 Civ I rule: River tiles require Bridge Building before Roading!
+        can_road_here = (
+            terrain in ROADABLE_TERRAIN
+            and (terrain != "River" or "Bridge Building" in techs)
+        )
         if nearest_city_dist <= 2 and here is not None and not here.is_city:
-            if "Road" not in imp_set and terrain in ROADABLE_TERRAIN:
+            if "Road" not in imp_set and can_road_here and "r" not in st.blocked_orders:
                 return "r", "build_road"
-            if "Railroad" in techs and "Railroad" not in imp_set and "Road" in imp_set:
+            if "Railroad" in techs and "Railroad" not in imp_set and "Road" in imp_set and "r" not in st.blocked_orders:
                 return "r", "upgrade_railroad"
-            if "Irrigation" not in imp_set and terrain in IRRIGABLE_TERRAIN:
+            if "Irrigation" not in imp_set and terrain in IRRIGABLE_TERRAIN and "i" not in st.blocked_orders:
                 return "i", "build_irrigation"
-            if "Mine" not in imp_set and terrain == "Hills":
+            if "Mine" not in imp_set and terrain == "Hills" and "m" not in st.blocked_orders:
                 return "m", "build_hill_mine"
-
-        # Otherwise head away from nearest city to find a 4-tile site or unexplored land
-        if visible_cities and num_cities < st.target_cities:
-            nearest = min(visible_cities, key=lambda c: chebyshev((unit_col, unit_row), c))
-            # Pick passable land step maximizing distance from nearest city
-            best_far = None
-            for (dx, dy), key in DIR_TO_KEY.items():
-                if (dx, dy) in st.blocked_dirs:
-                    continue
-                nc, nr = unit_col + dx, unit_row + dy
-                t = tile_map.get((nc, nr))
-                if t is None or (t.explored and t.is_ocean) or t.is_city:
-                    continue
-                d = chebyshev((nc, nr), nearest)
-                if best_far is None or d > best_far[0]:
-                    best_far = (d, key, (dx, dy))
-            if best_far is not None:
-                st.last_heading = best_far[2]
-                return best_far[1], "settler_seek_city_site"
 
         return explore_step(allow_ocean=False)
 

@@ -330,7 +330,7 @@ def read_options(frame):
     """Read every answer row, including the bottom of the full-screen quiz."""
     import menus
     options = []
-    for y, chars, text in menus.rows(frame, x0=104, x1=318, y0=90, y1=184):
+    for y, chars, text in menus.rows(frame, x0=104, x1=318, y0=90, y1=196):
         m = re.search(r"([A-Za-z?. ]+?) and ([A-Za-z?. ]+)", text)
         if not m:
             continue
@@ -344,7 +344,7 @@ def read_options(frame):
 def highlighted_option(frame, options):
     import production
     return production.highlighted_item(frame, [(name,y,110) for name,y in options],
-                                       bounds=(104,90,310,184))
+                                       bounds=(104,90,310,196))
 
 
 def result(frame):

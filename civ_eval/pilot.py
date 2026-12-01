@@ -127,6 +127,7 @@ def run_pilot(
             send_key_fn=lambda k: _safe_send_key(hwnd, k),
             send_key_mods_fn=lambda k, mods: _safe_send_key(hwnd, k, mods=mods),
             send_click_fn=lambda x, y: _safe_send_click(hwnd, x, y),
+            type_text_fn=lambda text: winio.type_text(text, interval=0.05),
         )
 
         start_native: Optional[int] = None
@@ -134,22 +135,44 @@ def run_pilot(
         had_cities = False
         me_civ: Optional[int] = None
         recent_actions: list[dict] = []
+        decision_log: list[dict] = []
         loop_start = time.monotonic()
 
         while time.monotonic() - loop_start < max_seconds:
             # Capture isolated ground-truth snapshot BEFORE controller mutates the turn
             pre_snap = oracle_gs.snapshot()
             obs, res = controller.step()
-            recent_actions.append({
+            entry = {
                 "step": controller.steps_taken,
                 "screen": obs.screen.value,
                 "action": res.action,
                 "status": res.status.value,
                 "after": res.after_screen.value,
                 "reason": res.reason,
-            })
+            }
+            recent_actions.append(entry)
             if len(recent_actions) > 30:
                 recent_actions.pop(0)
+            if any(
+                res.action.startswith(p)
+                for p in (
+                    "build:",
+                    "research:",
+                    "government:",
+                    "rate:",
+                    "revolution:",
+                    "f1_queue_switch:",
+                    "f1_synced:",
+                    "open_city:",
+                    "city_click_change",
+                    "f6_synced:",
+                    "palace:",
+                    "quiz:",
+                    "spaceship:",
+                    "unit:Settlers:b",
+                )
+            ):
+                decision_log.append({**entry, "turn_est": controller.belief.turns_observed})
 
             # Read-only external oracle check (strictly outside VisionController)
             snap = oracle_gs.snapshot()
@@ -176,6 +199,9 @@ def run_pilot(
                                 "cities": oracle.own_cities,
                                 "pop": oracle.own_population,
                                 "gold": oracle.gold,
+                                "government": oracle.government,
+                                "techs_oracle": len(snap.techs(me_civ)),
+                                "techs_vision": len(controller.belief.known_techs),
                                 "explored_vision": controller.belief.explored_tiles,
                             }
                             if ps.accuracy < 1.0:
@@ -218,6 +244,8 @@ def run_pilot(
             "seconds_per_turn": round(wall_s / elapsed, 2) if elapsed > 0 else None,
             "mean_perception_accuracy": round(mean_acc, 4) if mean_acc is not None else None,
             "stop_reason": report["stop_reason"] or "wall_limit",
+            "decisions_count": len(decision_log),
+            "decision_log": decision_log[-60:],
             "recent_actions": recent_actions,
         })
         try:
@@ -227,7 +255,26 @@ def run_pilot(
         except Exception:
             pass
     except ControllerStop as exc:
-        report["stop_reason"] = str(exc)
+        wall_s = time.monotonic() - loop_start
+        samples = report["perception_samples"]
+        elapsed = samples[-1]["elapsed_turns"] if samples else 0
+        mean_acc = (
+            sum(s["accuracy"] for s in samples) / len(samples)
+            if samples
+            else None
+        )
+        report.update({
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "wall_seconds": round(wall_s, 2),
+            "steps_taken": controller.steps_taken,
+            "elapsed_native_turns": elapsed,
+            "seconds_per_turn": round(wall_s / elapsed, 2) if elapsed > 0 else None,
+            "mean_perception_accuracy": round(mean_acc, 4) if mean_acc is not None else None,
+            "stop_reason": str(exc),
+            "decisions_count": len(decision_log),
+            "decision_log": decision_log[-60:],
+            "recent_actions": recent_actions,
+        })
         try:
             if hwnd is not None:
                 winio.capture(hwnd).save(run_dir / "last_screen.png")

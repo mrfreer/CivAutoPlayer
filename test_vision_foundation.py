@@ -91,9 +91,38 @@ class PureVisionDecoderTests(unittest.TestCase):
         self.assertEqual(classify_screen(Image.open(FIX / "conversation.png")), ScreenKind.DIPLOMACY)
         self.assertEqual(classify_screen(Image.open(FIX / "readiness_unknown_city.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "chieftain_green_note.png")), ScreenKind.POPUP)
+        self.assertEqual(classify_screen(Image.open(FIX / "zoc_red_note.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "palace_improve.png")), ScreenKind.INFORMATIONAL)
+        self.assertEqual(classify_screen(Image.open(FIX / "palace_select_style.png")), ScreenKind.INFORMATIONAL)
+        self.assertEqual(classify_screen(Image.open(FIX / "newspaper_revolution.png")), ScreenKind.INFORMATIONAL)
         self.assertEqual(classify_screen(Image.open(FIX / "autosave_3000bc.png")), ScreenKind.POPUP)
+        self.assertEqual(classify_screen(Image.open(FIX / "f1_city_status.png")), ScreenKind.ADVISOR_F1)
+        self.assertEqual(classify_screen(Image.open(FIX / "f6_science.png")), ScreenKind.ADVISOR_F6)
         self.assertEqual(classify_screen(Image.open(FIX / "dimmed_map.png")), ScreenKind.TRANSITION)
+
+        # Short grey Production Menu opened over City Screen (red EXIT + blue bottom-left still visible!)
+        from civ_env.panel import normalize_frame
+        city_base = normalize_frame(Image.open(FIX / "city_roster_rome.png")).copy()
+        prod_src = normalize_frame(Image.open(FIX / "runtime_production.png"))
+        city_base.paste(prod_src.crop((82, 8, 270, 96)), (82, 8))
+        self.assertEqual(classify_screen(city_base), ScreenKind.PRODUCTION_MENU)
+
+    def test_f1_city_status_and_f6_science_decoders(self):
+        from civ_env.advisors import decode_f1_city_status, decode_f6_science_report
+        f1 = decode_f1_city_status(Image.open(FIX / "f1_city_status.png"))
+        self.assertIsNotNone(f1)
+        self.assertEqual(f1.government, "Despotism")
+        self.assertEqual(len(f1.cities), 1)
+        rome = f1.cities[0]
+        self.assertEqual(rome.name, "Rome")
+        self.assertEqual(rome.size, 1)
+        self.assertEqual(rome.production, "Militia")
+        self.assertEqual((rome.shields, rome.cost), (3, 10))
+
+        f6 = decode_f6_science_report(Image.open(FIX / "f6_science.png"))
+        self.assertIsNotNone(f6)
+        self.assertEqual(f6.government, "Despotism")
+        self.assertEqual(f6.known_techs, frozenset({"Currency", "Bronze Working", "Pottery"}))
 
     def test_minimap_decode_and_wrapped_registration(self):
         mini = decode_minimap(Image.open(FIX / "selection_no_city" / "map-1" / "frame-00.png"))
