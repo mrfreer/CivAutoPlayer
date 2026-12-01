@@ -1,0 +1,38 @@
+[Unit]
+Description=Continuous Civ Wine worker
+After=network-online.target civcollector.service
+Conflicts=civ-wine-pilot.service
+[Service]
+Type=exec
+User=civwine
+Group=civwine
+WorkingDirectory=/var/lib/civwine
+Environment=HOME=/var/lib/civwine
+Environment=WINEPREFIX=/var/lib/civwine/prefix
+Environment=WINEARCH=win64
+Environment=WINEDLLOVERRIDES=mscoree,mshtml=
+Environment=WINEDEBUG=-all
+ExecStart=/usr/bin/xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" /usr/bin/python3 /opt/civ-wine/wine_runner.py
+Restart=always
+RestartSec=30
+ExecCondition=/usr/bin/test ! -e /var/lib/civwine/STOP
+TimeoutStopSec=110
+KillMode=control-group
+MemoryHigh=160M
+MemoryMax=224M
+MemorySwapMax=768M
+CPUQuota=50%
+Nice=10
+IOWeight=10
+TasksMax=128
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/civwine
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

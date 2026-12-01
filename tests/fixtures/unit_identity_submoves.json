@@ -1,0 +1,74 @@
+{
+  "panel": [
+    "Roman",
+    "Settlers",
+    "Moves: 0.2",
+    "Caesarea",
+    "(Forest)",
+    "(Road)",
+    "",
+    ""
+  ],
+  "units": [
+    {
+      "civ": 1,
+      "id": 9,
+      "type": "Settlers",
+      "attack": 0,
+      "defence": 1,
+      "x": 50,
+      "y": 27,
+      "moves": 0.6666666666666666,
+      "fortified": false,
+      "busy": false,
+      "sentry": false,
+      "veteran": false,
+      "home": 12
+    },
+    {
+      "civ": 1,
+      "id": 13,
+      "type": "Settlers",
+      "attack": 0,
+      "defence": 1,
+      "x": 42,
+      "y": 30,
+      "moves": 1.0,
+      "fortified": false,
+      "busy": false,
+      "sentry": false,
+      "veteran": false,
+      "home": 19
+    }
+  ],
+  "cities": [
+    {
+      "id": 12,
+      "x": 39,
+      "y": 31,
+      "size": 3,
+      "owner": 1,
+      "production": 2,
+      "disorder": false,
+      "coastal": false,
+      "food": 29,
+      "shields": 0,
+      "buildings": 4,
+      "name": "Caesarea"
+    },
+    {
+      "id": 19,
+      "x": 36,
+      "y": 36,
+      "size": 2,
+      "owner": 1,
+      "production": 250,
+      "disorder": false,
+      "coastal": true,
+      "food": 30,
+      "shields": 16,
+      "buildings": 0,
+      "name": "Nicopolis"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+[Unit]
+Description=One bounded Wine bot compatibility test
+After=network-online.target civcollector.service
+[Service]
+Type=exec
+User=civwine
+Group=civwine
+WorkingDirectory=/var/lib/civwine
+Environment=HOME=/var/lib/civwine
+ExecStart=/usr/bin/xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" /bin/bash /opt/civ-wine/wine-pilot.sh
+RuntimeMaxSec=900
+TimeoutStartSec=900
+TimeoutStopSec=20
+KillMode=control-group
+MemoryHigh=160M
+MemoryMax=224M
+MemorySwapMax=768M
+CPUQuota=50%
+Nice=10
+IOWeight=10
+TasksMax=128
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/civwine
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077

@@ -1,0 +1,11 @@
+[Unit]
+Description=Local fixed-command Civ worker control
+After=civcollector.service
+[Service]
+ExecStart=/usr/bin/python3 /opt/civ-wine/wine_control.py
+RuntimeDirectory=civ-wine-control
+RuntimeDirectoryMode=0755
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=multi-user.target

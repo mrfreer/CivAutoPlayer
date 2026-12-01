@@ -1,0 +1,100 @@
+{
+  "source": "comparisons\\fresh-hut-games-20261121T154256Z\\greeks\\attempt\\episodes\\20261121T154259_3e90f2f6\\events.jsonl",
+  "before": {
+    "cities": [
+      {
+        "id": 2,
+        "x": 8,
+        "y": 35,
+        "size": 4,
+        "owner": 6,
+        "production": 253,
+        "disorder": false,
+        "coastal": true,
+        "food": 22,
+        "shields": 2,
+        "buildings": 5,
+        "name": "Athens"
+      }
+    ],
+    "units": [
+      {
+        "civ": 6,
+        "id": 0,
+        "type": "Militia",
+        "attack": 1,
+        "defence": 1,
+        "x": 8,
+        "y": 35,
+        "moves": 0.0,
+        "fortified": true,
+        "busy": false,
+        "sentry": false,
+        "veteran": false,
+        "home": 2,
+        "identity_source": "cached_city_type",
+        "identity_last_seen_native": 50,
+        "identity_age_turns": 6
+      },
+      {
+        "civ": 6,
+        "id": 2,
+        "type": "Phalanx",
+        "attack": 1,
+        "defence": 2,
+        "x": 8,
+        "y": 35,
+        "moves": 0.0,
+        "fortified": true,
+        "busy": false,
+        "sentry": false,
+        "veteran": false,
+        "home": 2,
+        "identity_source": "cached_city_type",
+        "identity_last_seen_native": 50,
+        "identity_age_turns": 6
+      },
+      {
+        "civ": 6,
+        "id": 4,
+        "type": "Cavalry",
+        "attack": 2,
+        "defence": 1,
+        "x": 8,
+        "y": 35,
+        "moves": 0.0,
+        "fortified": false,
+        "busy": false,
+        "sentry": false,
+        "veteran": false,
+        "home": 255,
+        "identity_source": "cached_city_type",
+        "identity_last_seen_native": 50,
+        "identity_age_turns": 6
+      }
+    ],
+    "civ": 6,
+    "native_turn": 56
+  },
+  "after": {
+    "cities": [
+      {
+        "id": 2,
+        "x": 8,
+        "y": 35,
+        "size": 4,
+        "owner": 6,
+        "production": 2,
+        "disorder": false,
+        "coastal": true,
+        "food": 24,
+        "shields": 4,
+        "buildings": 5,
+        "name": "Athens"
+      }
+    ],
+    "units": [],
+    "civ": 6,
+    "native_turn": 57
+  }
+}

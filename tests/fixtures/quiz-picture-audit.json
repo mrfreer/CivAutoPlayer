@@ -1,0 +1,9 @@
+{
+  "source": "https://www.bestoldgames.net/download/games/civilization/civilization-windows-3-manual.pdf",
+  "manual_pdf_sha256": "a299ab9e3c17635a49241738ef4df795c09d23899c3cd2cf43c662b515d58cd6",
+  "evidence": "Copy protection plates, printed pages 149 and 152: Electricity is the sparking apparatus; Superconductor is the loop with meters. All 67 local references visually compared with plates 148-153; only this reversed pair found.",
+  "corrected_references": {
+    "Electricity": "ab1468d98915222721af544aa9fe9b29b9424c7e9602818fb609fba1d57881e7",
+    "Superconductor": "6816d5405cd89382a690807b99336c6062afbcaf3ce6117ef30d96fe342a678b"
+  }
+}

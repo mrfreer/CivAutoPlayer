@@ -1,0 +1,243 @@
+{
+ "Advanced Flight": [
+  "Flight",
+  "Electricity"
+ ],
+ "Alphabet": [],
+ "Astronomy": [
+  "Mysticism",
+  "Mathematics"
+ ],
+ "Atomic Theory": [
+  "Theory of Gravity",
+  "Physics"
+ ],
+ "Automobile": [
+  "Combustion",
+  "Steel"
+ ],
+ "Banking": [
+  "Trade",
+  "The Republic"
+ ],
+ "Bridge Building": [
+  "Iron Working",
+  "Construction"
+ ],
+ "Bronze Working": [],
+ "Ceremonial Burial": [],
+ "Chemistry": [
+  "University",
+  "Medicine"
+ ],
+ "Chivalry": [
+  "Feudalism",
+  "Horseback Riding"
+ ],
+ "Code of Laws": [
+  "Alphabet"
+ ],
+ "Combustion": [
+  "Refining",
+  "Explosives"
+ ],
+ "Communism": [
+  "Philosophy",
+  "Industrialization"
+ ],
+ "Computers": [
+  "Mathematics",
+  "Electronics"
+ ],
+ "Conscription": [
+  "The Republic",
+  "Explosives"
+ ],
+ "Construction": [
+  "Masonry",
+  "Currency"
+ ],
+ "Currency": [
+  "Bronze Working"
+ ],
+ "Democracy": [
+  "Philosophy",
+  "Literacy"
+ ],
+ "Electricity": [
+  "Metallurgy",
+  "Magnetism"
+ ],
+ "Electronics": [
+  "Engineering",
+  "Electricity"
+ ],
+ "Engineering": [
+  "The Wheel",
+  "Construction"
+ ],
+ "Explosives": [
+  "Gunpowder",
+  "Chemistry"
+ ],
+ "Feudalism": [
+  "Masonry",
+  "Monarchy"
+ ],
+ "Flight": [
+  "Combustion",
+  "Physics"
+ ],
+ "Fusion Power": [
+  "Nuclear Power",
+  "Superconductor"
+ ],
+ "Genetic Engineering": [
+  "Medicine",
+  "The Corporation"
+ ],
+ "Gunpowder": [
+  "Invention",
+  "Iron Working"
+ ],
+ "Horseback Riding": [],
+ "Industrialization": [
+  "Railroad",
+  "Banking"
+ ],
+ "Invention": [
+  "Engineering",
+  "Literacy"
+ ],
+ "Iron Working": [
+  "Bronze Working"
+ ],
+ "Labor Union": [
+  "Mass Production",
+  "Communism"
+ ],
+ "Literacy": [
+  "Writing",
+  "Code of Laws"
+ ],
+ "Magnetism": [
+  "Navigation",
+  "Physics"
+ ],
+ "Map Making": [
+  "Alphabet"
+ ],
+ "Masonry": [],
+ "Mass Production": [
+  "Automobile",
+  "The Corporation"
+ ],
+ "Mathematics": [
+  "Alphabet",
+  "Masonry"
+ ],
+ "Medicine": [
+  "Philosophy",
+  "Trade"
+ ],
+ "Metallurgy": [
+  "Gunpowder",
+  "University"
+ ],
+ "Monarchy": [
+  "Ceremonial Burial",
+  "Code of Laws"
+ ],
+ "Mysticism": [
+  "Ceremonial Burial"
+ ],
+ "Navigation": [
+  "Map Making",
+  "Astronomy"
+ ],
+ "Nuclear Fission": [
+  "Mass Production",
+  "Atomic Theory"
+ ],
+ "Nuclear Power": [
+  "Nuclear Fission",
+  "Electronics"
+ ],
+ "Philosophy": [
+  "Mysticism",
+  "Literacy"
+ ],
+ "Physics": [
+  "Mathematics",
+  "Navigation"
+ ],
+ "Plastics": [
+  "Refining",
+  "Space Flight"
+ ],
+ "Pottery": [],
+ "Railroad": [
+  "Steam Engine",
+  "Bridge Building"
+ ],
+ "Recycling": [
+  "Mass Production",
+  "Democracy"
+ ],
+ "Refining": [
+  "Chemistry",
+  "The Corporation"
+ ],
+ "Religion": [
+  "Philosophy",
+  "Writing"
+ ],
+ "Robotics": [
+  "Plastics",
+  "Computers"
+ ],
+ "Rocketry": [
+  "Advanced Flight",
+  "Electronics"
+ ],
+ "Space Flight": [
+  "Computers",
+  "Rocketry"
+ ],
+ "Steam Engine": [
+  "Physics",
+  "Invention"
+ ],
+ "Steel": [
+  "Metallurgy",
+  "Industrialization"
+ ],
+ "Superconductor": [
+  "Plastics",
+  "Mass Production"
+ ],
+ "The Corporation": [
+  "Banking",
+  "Industrialization"
+ ],
+ "The Republic": [
+  "Code of Laws",
+  "Literacy"
+ ],
+ "The Wheel": [],
+ "Theory of Gravity": [
+  "Astronomy",
+  "University"
+ ],
+ "Trade": [
+  "Currency",
+  "Code of Laws"
+ ],
+ "University": [
+  "Mathematics",
+  "Philosophy"
+ ],
+ "Writing": [
+  "Alphabet"
+ ]
+}

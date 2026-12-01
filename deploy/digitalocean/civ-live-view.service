@@ -1,0 +1,21 @@
+[Unit]
+Description=Latest DOSBox game-window image for the website
+After=civ-wine-worker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/civ-wine/live_capture.py
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=civ-live
+RuntimeDirectoryMode=0755
+UMask=0022
+Nice=15
+MemoryMax=64M
+CPUQuota=15%
+# Root is required only to enter the worker's private mount namespace.
+# The helper has no HTTP listener, game input, or user-supplied command interface.
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

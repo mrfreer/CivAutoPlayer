@@ -1,0 +1,15 @@
+# Army Aggressive, Builder, Balanced, and Science Bots
+
+One executable supports `--bot-profile army-aggressive` and `--bot-profile builder`. Every episode records the profile, display name and code fingerprint; batch settings prevent resuming an output directory under a different profile. Standard remains the unchanged default for existing launchers.
+
+Army Aggressive Bot uses the current two-attacker/one-escort campaign policy and military reserve production. Builder Bot disables offensive campaigns and optional reserve construction, prioritizing safe settlement, Granaries, Libraries and MarketPlaces after required defense. It can still defend itself and use existing troops for local counterattacks. Both retain support limits, city spacing, invested-project safeguards, exploration, and screen/movement repairs. No separate learned models are introduced.
+
+Balanced Bot (`--bot-profile balanced`) prioritizes building until it has at least three cities, total population nine, thirty gold, and no city in disorder. These are initial experiment settings, not learned or proven optimal thresholds. It then permits the same escorted campaigns as Army Aggressive Bot. Without a campaign production request it continues to favor settlement and economic buildings. If the economy falls below the gate, it stops commissioning campaign production and starting new campaigns; existing forces still receive their movement, retreat, and garrison orders. Mandatory defense and support limits remain shared.
+
+`Compare Bots.ps1` stages three slots per profile by default, at Prince difficulty and a 300-turn horizon, with one shared two-hour deadline. It records evaluation data excluded from training. It refuses to launch while another bot batch is running, or with more than twelve total slots. Use `-Profiles army-aggressive,builder -WorkersPerBot 6` for the original two-profile comparison. The executable is `dist-maintenance/Civ Auto Player.exe`.
+
+Compare cities, population, technology, gold and disorder at the same turn checkpoints; report survival, confirmed defeats and technical failures separately. Also inspect launched campaigns and captured/secured cities. Do not treat technical failures as defeats or a turn-horizon finish as a win. More cities alone is not a complete measure of civilization quality. Do not declare a winner from a handful of runs.
+
+These are independent random starts, not matched maps: the bot RNG seed does not control Civ world generation. Allocation is balanced by worker count but map luck and launch order remain confounders. Use the saved-start comparison launcher for matched maps and stronger comparisons. Keep both profiles frozen throughout each experiment and verify they actually produce different behavior before scaling.
+
+Science Bot (`--bot-profile science`) prioritizes research infrastructure and spaceship technologies after shared defenses. It is included in the default four-profile comparison and mixed workers. Automatic spaceship launch is not implemented; see SCIENCE_BOT.md for experimental limits. Saved-start comparisons can select Balanced versus Science, while defaulting to Balanced A/A.

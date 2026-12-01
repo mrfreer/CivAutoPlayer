@@ -1,0 +1,169 @@
+{
+  "source": "batches\\parallel-test-20261018-081812\\worker-1\\trials\\attempt-0001\\episodes\\20261018T121815_45e32eda\\events.jsonl",
+  "turn": 110,
+  "observation": {
+    "year": -1820,
+    "civ": 1,
+    "government": "Monarchy",
+    "gold": 92,
+    "tax": 10,
+    "science": 90,
+    "cities": [
+      {
+        "id": 4,
+        "x": 60,
+        "y": 24,
+        "size": 6,
+        "owner": 1,
+        "production": 231,
+        "disorder": false,
+        "coastal": true,
+        "food": 28,
+        "shields": 95,
+        "buildings": 25,
+        "name": "Rome"
+      }
+    ],
+    "units": [
+      {
+        "civ": 1,
+        "id": 0,
+        "type": "Phalanx",
+        "attack": 1,
+        "defence": 2,
+        "x": 60,
+        "y": 24,
+        "moves": 1.0,
+        "fortified": true,
+        "busy": false,
+        "sentry": false,
+        "veteran": false,
+        "home": 4
+      },
+      {
+        "civ": 1,
+        "id": 1,
+        "type": "Phalanx",
+        "attack": 1,
+        "defence": 2,
+        "x": 60,
+        "y": 24,
+        "moves": 0.0,
+        "fortified": true,
+        "busy": false,
+        "sentry": false,
+        "veteran": false,
+        "home": 4
+      }
+    ],
+    "techs": [
+      "Alphabet",
+      "Bronze Working",
+      "Ceremonial Burial",
+      "Code of Laws",
+      "Currency",
+      "Iron Working",
+      "Map Making",
+      "Masonry",
+      "Monarchy"
+    ],
+    "metrics": {
+      "cities": 1,
+      "population": 6,
+      "techs": 9,
+      "units": 2,
+      "gold": 92,
+      "disorder_cities": 0
+    },
+    "quality": {
+      "unit_counts": "memory_decoder_with_hidden_unit_cache",
+      "observation_mode": "diagnostic_memory_not_fog_of_war_safe"
+    },
+    "city_danger": {
+      "version": 1,
+      "available": true,
+      "radius": 6,
+      "hostile_units": [
+        {
+          "civ": 0,
+          "type": "Sail",
+          "x": 62,
+          "y": 27,
+          "attack": 1,
+          "defence": 1
+        },
+        {
+          "civ": 0,
+          "type": "Legion",
+          "x": 62,
+          "y": 26,
+          "attack": 3,
+          "defence": 1
+        }
+      ],
+      "world_cities": [
+        {
+          "id": 0,
+          "x": 70,
+          "y": 24,
+          "owner": 2
+        },
+        {
+          "id": 1,
+          "x": 32,
+          "y": 13,
+          "owner": 3
+        },
+        {
+          "id": 2,
+          "x": 35,
+          "y": 18,
+          "owner": 3
+        },
+        {
+          "id": 3,
+          "x": 33,
+          "y": 36,
+          "owner": 6
+        },
+        {
+          "id": 4,
+          "x": 60,
+          "y": 24,
+          "owner": 1
+        },
+        {
+          "id": 5,
+          "x": 28,
+          "y": 12,
+          "owner": 3
+        },
+        {
+          "id": 6,
+          "x": 68,
+          "y": 11,
+          "owner": 7
+        },
+        {
+          "id": 7,
+          "x": 63,
+          "y": 13,
+          "owner": 7
+        },
+        {
+          "id": 8,
+          "x": 36,
+          "y": 14,
+          "owner": 3
+        },
+        {
+          "id": 9,
+          "x": 64,
+          "y": 8,
+          "owner": 7
+        }
+      ],
+      "visibility": "diagnostic_memory_includes_hidden_information"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "run_id": "20261125T180513_ef35b0be",
+  "cases": [
+    {
+      "city": "Athens",
+      "selected": "Granary",
+      "production": 253,
+      "decision_id": "d4"
+    },
+    {
+      "city": "Athens",
+      "selected": "MarketPlace",
+      "production": 251,
+      "decision_id": "d6"
+    },
+    {
+      "city": "Corinth",
+      "selected": "Library",
+      "production": 250,
+      "decision_id": "d11"
+    },
+    {
+      "city": "Sparta",
+      "selected": "Temple",
+      "production": 252,
+      "decision_id": "d12"
+    },
+    {
+      "city": "Athens",
+      "selected": "Temple",
+      "production": 252,
+      "decision_id": "d13"
+    },
+    {
+      "city": "Athens",
+      "selected": "Colossus",
+      "production": 229,
+      "decision_id": "d14"
+    }
+  ]
+}

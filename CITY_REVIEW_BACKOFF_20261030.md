@@ -1,0 +1,13 @@
+# Repeated city inspections — October 30
+
+The completed desktop gameplay pilot recorded 51 `city_roster_refresh_requested` events and 28 `city_roster_refreshed` events across its four games. A request is an attempt, not proof of a successful visit. Map 2's control repeatedly requested Caesarea for unit 11 at native turns 132, 135, 139, 142 and 145. This identifies one repeated-inspection mechanism; it does not prove every city-name check on the server has the same cause.
+
+`review_stale_roster` previously retried every three native turns regardless of whether the same roster remained unresolved. The source now uses a per-city refresh schedule. Unchanged unresolved requests back off by 3, 6, 12, then at most 24 native turns. A changed roster, changed last-confirmed identity timestamp or native clock reset resets the schedule. A newly detected nearby hostile threat bypasses the delay; continuing threats retain a three-turn retry interval.
+
+The roster signature contains city identity and each present unit's ID, type, home and last observed native timestamp. Increasing identity age alone does not reset the delay. Unit movement into/out of the city changes membership and resets it. Failed Find City/open attempts consume a scheduled attempt. Diagnostic events record the policy, attempt count, chosen interval and urgency.
+
+Identity freshness rules are unchanged: stale cached units remain unusable for defensive strength and this scheduler never authorizes unit input. It does not cache a previous screen as proof of the current city. Production completion, changed strategic needs and campaign activation continue through their existing checks.
+
+Focused regression checks passed (34 tests), including exact backoff intervals, stale-identity exclusion, new threats, roster changes, fresh identity confirmation, independent cities, clock resets and failed opens. The full suite ran 702 tests: 680 passed in the sandbox and 22 were blocked solely by local-socket permissions. All 22 blocked tests passed when their three modules were rerun with local socket access (32 tests passed, including ten repeated tests). Thus all 702 distinct tests have passing results across the two runs. Logs: `build/city-roster-backoff-tests.log` and `build/city-roster-backoff-local-http-tests.log`. No live throughput or gameplay benefit has yet been measured for this change.
+
+This is a source change only. The existing worker executable, server and completed gameplay experiment remain unchanged. A rollout requires a new verified package and a targeted live comparison. The desktop records and diagnostics remain local.
