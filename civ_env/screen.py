@@ -1,0 +1,181 @@
+"""Explicit pure-vision Screen State Classifier and atomic frame observer.
+
+Classifies any 320x200 Civ I frame into a single ``ScreenKind`` without reading
+DOSBox RAM, assembling a typed ``VisionObservation``.
+"""
+from __future__ import annotations
+
+import time
+from typing import Optional
+
+from PIL import Image
+
+import diplomacy
+import menus
+import production
+import quiz
+import scene_recognition
+from civ_env.city_screen import decode_city_screen, is_city_screen
+from civ_env.minimap import decode_minimap
+from civ_env.panel import decode_panel, is_map_panel_present, normalize_frame
+from civ_env.types import ScreenKind, VisionObservation
+
+
+class _PixelFrame:
+    """Lightweight adapter exposing ``.img`` and ``.px`` for existing screen helpers."""
+
+    def __init__(self, img: Image.Image):
+        self.img = normalize_frame(img)
+        self.px = self.img.load()
+
+
+def _is_transition_frame(rgb: Image.Image) -> bool:
+    if rgb.getbbox() is None:
+        return True
+    px = rgb.load()
+    # Palette-faded map transition (dimmed grey panel + dimmed cyan bar + dark border).
+    if px[0, 4] == (0, 0, 0):
+        dark = sum(
+            r == g and 0 <= b - r <= 5 and 40 <= r <= 130
+            for x in range(4, 76, 4)
+            for y in range(150, 196, 4)
+            for r, g, b in [px[x, y]]
+        )
+        header = sum(
+            r < 30 and 60 < g < 220 and abs(g - b) < 15
+            for x in range(4, 76, 2)
+            for r, g, b in [px[x, 62]]
+        )
+        border = sum(
+            r == g == b and 15 <= r <= 90
+            for y in range(65, 196, 8)
+            for r, g, b in [px[79, y]]
+        )
+        if dark > 80 and header >= 25 and border >= 12:
+            return True
+    bright = sum(
+        max(px[x, y]) > 90
+        for x in range(0, 320, 8)
+        for y in range(0, 200, 8)
+    )
+    return bright < 15
+
+
+def _has_white_popup(px) -> bool:
+    """Detect modal white/light-grey dialog boxes drawn over the map area."""
+    white = sum(
+        px[x, y][0] >= 220 and px[x, y][1] >= 220 and px[x, y][2] >= 220
+        for x in range(88, 308, 4)
+        for y in range(20, 184, 4)
+    )
+    return white >= 180
+
+
+def _has_map_overlay_pixels(px) -> bool:
+    """Fast pixel-only screen gate: True if any dialog/menu box is drawn over the map."""
+    # Menus & popups over the map draw large contiguous white (235,235,235) or
+    # dialog-grey (138,138,142)/(154,154,154) rectangles inside x=84..312, y=16..188.
+    white = 0
+    grey = 0
+    for y in range(16, 188, 4):
+        for x in range(84, 312, 4):
+            r, g, b = px[x, y]
+            if r >= 220 and g >= 220 and b >= 220:
+                white += 1
+            elif (r, g, b) in ((138, 138, 142), (154, 154, 154)):
+                grey += 1
+    return white >= 100 or grey >= 120
+
+
+def classify_screen(img: Image.Image) -> ScreenKind:
+    """Classify a single 320x200 Civ I frame into an explicit ScreenKind."""
+    frame = _PixelFrame(img)
+    if _is_transition_frame(frame.img):
+        return ScreenKind.TRANSITION
+
+    map_panel = is_map_panel_present(frame.px)
+    if map_panel and not _has_map_overlay_pixels(frame.px):
+        # Fast path (~1 ms): plain map view with no dialog/menu overlay.
+        return ScreenKind.MAP
+
+    # 1. Fullscreen terminal / special scenes (only needed when not a plain map view)
+    if not map_panel:
+        if scene_recognition.ending(frame) is not None:
+            return ScreenKind.DEFEAT
+        if is_city_screen(frame.img):
+            return ScreenKind.CITY
+        if (
+            quiz.result(frame) is None
+            and menus.find_text(frame, "pictured below") is not None
+            and len(quiz.read_options(frame)) >= 3
+        ):
+            return ScreenKind.QUIZ
+        if diplomacy.is_scene(frame):
+            return ScreenKind.DIPLOMACY
+        if scene_recognition.informational(frame) is not None:
+            return ScreenKind.INFORMATIONAL
+
+    # 2. Structured menus (can appear over map or city screen)
+    prod = production.read_menu(frame)
+    if prod is not None and prod[1]:
+        return ScreenKind.PRODUCTION_MENU
+    sci = menus.read_science_menu(frame)
+    if sci:
+        return ScreenKind.SCIENCE_MENU
+    gov = menus.read_government_menu(frame)
+    if gov:
+        return ScreenKind.GOVERNMENT_MENU
+    if menus.city_name_dialog(frame) is not None:
+        return ScreenKind.CITY_NAME_DIALOG
+
+    # 3. Map view vs map-overlay popup
+    if map_panel:
+        if (
+            menus.unknown_city_dialog(frame) is not None
+            or menus.map_dialog_bounds(frame) is not None
+            or _has_white_popup(frame.px)
+        ):
+            return ScreenKind.POPUP
+        return ScreenKind.MAP
+
+    return ScreenKind.UNKNOWN
+
+
+def observe_frame(img: Image.Image, captured_at: Optional[float] = None) -> VisionObservation:
+    """Produce one atomic, pure-vision ``VisionObservation`` from a frame."""
+    ts = time.monotonic() if captured_at is None else captured_at
+    frame = _PixelFrame(img)
+    kind = classify_screen(frame.img)
+
+    panel = None
+    minimap = None
+    city = None
+    menu_title = None
+    menu_items: tuple[str, ...] = ()
+
+    if kind == ScreenKind.CITY:
+        city = decode_city_screen(frame.img)
+    elif kind == ScreenKind.PRODUCTION_MENU:
+        res = production.read_menu(frame)
+        if res is not None:
+            menu_title = res[0]
+            menu_items = tuple(name for name, _, _ in res[1])
+    elif kind == ScreenKind.SCIENCE_MENU:
+        menu_items = tuple(name for name, _, _ in menus.read_science_menu(frame))
+    elif kind == ScreenKind.GOVERNMENT_MENU:
+        menu_items = tuple(name for name, _, _ in menus.read_government_menu(frame))
+
+    if is_map_panel_present(frame.px):
+        panel = decode_panel(frame.img)
+        if kind == ScreenKind.MAP:
+            minimap = decode_minimap(frame.img)
+
+    return VisionObservation(
+        screen=kind,
+        captured_at=ts,
+        panel=panel,
+        minimap=minimap,
+        city_screen=city,
+        menu_title=menu_title,
+        menu_items=menu_items,
+    )

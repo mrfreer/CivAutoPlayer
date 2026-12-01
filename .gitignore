@@ -19,6 +19,10 @@
 !/deploy/
 !/.github/
 !/docs/
+!/civ_env/
+!/civ_world/
+!/civ_strategy/
+!/civ_eval/
 
 # Generated files and credentials, including within source directories.
 __pycache__/
