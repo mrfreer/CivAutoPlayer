@@ -35,11 +35,18 @@ def _resolve_package() -> Path:
     return Path(data["folder"])
 
 
-def _safe_send_key(hwnd: int, key: str) -> None:
+def _safe_send_key(hwnd: int, key: str, mods: Optional[list[str]] = None) -> None:
     if not winio.BACKGROUND and not winio.is_focused(hwnd):
         winio.focus(hwnd)
         time.sleep(0.05)
-    winio.key(key)
+    winio.key(key, mods=mods or ())
+
+
+def _safe_send_click(hwnd: int, x: int, y: int) -> None:
+    if not winio.BACKGROUND and not winio.is_focused(hwnd):
+        winio.focus(hwnd)
+        time.sleep(0.05)
+    winio.click(hwnd, x, y)
 
 
 def run_pilot(
@@ -48,6 +55,7 @@ def run_pilot(
     cycles: str = "max",
     max_seconds: int = 240,
     save_dir: Optional[Path] = None,
+    difficulty: str = "chieftain",
     background: bool = True,
 ) -> dict:
     package = _resolve_package()
@@ -108,7 +116,7 @@ def run_pilot(
         if save_dir is not None:
             booted = civbot.start_saved_game(hwnd)
         else:
-            booted = civbot.start_new_game(hwnd, "chieftain", "Romans")
+            booted = civbot.start_new_game(hwnd, difficulty, "Romans")
         if not booted:
             raise RuntimeError("Failed to boot Civilization to the map")
 
@@ -117,18 +125,31 @@ def run_pilot(
         controller = VisionController(
             capture_fn=lambda: winio.capture(hwnd),
             send_key_fn=lambda k: _safe_send_key(hwnd, k),
+            send_key_mods_fn=lambda k, mods: _safe_send_key(hwnd, k, mods=mods),
+            send_click_fn=lambda x, y: _safe_send_click(hwnd, x, y),
         )
 
         start_native: Optional[int] = None
         last_scored_turn: Optional[int] = None
         had_cities = False
         me_civ: Optional[int] = None
+        recent_actions: list[dict] = []
         loop_start = time.monotonic()
 
         while time.monotonic() - loop_start < max_seconds:
             # Capture isolated ground-truth snapshot BEFORE controller mutates the turn
             pre_snap = oracle_gs.snapshot()
             obs, res = controller.step()
+            recent_actions.append({
+                "step": controller.steps_taken,
+                "screen": obs.screen.value,
+                "action": res.action,
+                "status": res.status.value,
+                "after": res.after_screen.value,
+                "reason": res.reason,
+            })
+            if len(recent_actions) > 30:
+                recent_actions.pop(0)
 
             # Read-only external oracle check (strictly outside VisionController)
             snap = oracle_gs.snapshot()
@@ -197,9 +218,22 @@ def run_pilot(
             "seconds_per_turn": round(wall_s / elapsed, 2) if elapsed > 0 else None,
             "mean_perception_accuracy": round(mean_acc, 4) if mean_acc is not None else None,
             "stop_reason": report["stop_reason"] or "wall_limit",
+            "recent_actions": recent_actions,
         })
+        try:
+            if hwnd is not None:
+                winio.capture(hwnd).save(run_dir / "last_screen.png")
+                report["last_screen"] = str(run_dir / "last_screen.png")
+        except Exception:
+            pass
     except ControllerStop as exc:
         report["stop_reason"] = str(exc)
+        try:
+            if hwnd is not None:
+                winio.capture(hwnd).save(run_dir / "last_screen.png")
+                report["last_screen"] = str(run_dir / "last_screen.png")
+        except Exception:
+            pass
     finally:
         proc.terminate()
         try:
@@ -218,12 +252,14 @@ def main() -> None:
     ap.add_argument("--cycles", default="max")
     ap.add_argument("--max-seconds", type=int, default=240)
     ap.add_argument("--save-dir", type=Path, default=None)
+    ap.add_argument("--difficulty", default="chieftain")
     args = ap.parse_args()
     res = run_pilot(
         turns=args.turns,
         cycles=args.cycles,
         max_seconds=args.max_seconds,
         save_dir=args.save_dir,
+        difficulty=args.difficulty,
     )
     print(json.dumps(res, indent=2))
 

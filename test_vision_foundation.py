@@ -90,6 +90,9 @@ class PureVisionDecoderTests(unittest.TestCase):
         self.assertEqual(classify_screen(Image.open(FIX / "government.png")), ScreenKind.GOVERNMENT_MENU)
         self.assertEqual(classify_screen(Image.open(FIX / "conversation.png")), ScreenKind.DIPLOMACY)
         self.assertEqual(classify_screen(Image.open(FIX / "readiness_unknown_city.png")), ScreenKind.POPUP)
+        self.assertEqual(classify_screen(Image.open(FIX / "chieftain_green_note.png")), ScreenKind.POPUP)
+        self.assertEqual(classify_screen(Image.open(FIX / "palace_improve.png")), ScreenKind.INFORMATIONAL)
+        self.assertEqual(classify_screen(Image.open(FIX / "autosave_3000bc.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "dimmed_map.png")), ScreenKind.TRANSITION)
 
     def test_minimap_decode_and_wrapped_registration(self):

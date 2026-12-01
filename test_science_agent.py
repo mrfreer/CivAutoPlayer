@@ -221,6 +221,28 @@ class VisionControllerTests(unittest.TestCase):
             ctrl.step()
         self.assertIn("Empty DOSBox client", str(ctx.exception))
 
+    def test_desired_government_upgrade_progresses_despotism_to_monarchy_republic_democracy(self):
+        ctrl = VisionController(lambda: Image.open(FIX / "crowded_map.png"), lambda _: None, prereq_map={})
+        self.assertIsNone(ctrl._desired_government_upgrade())
+        ctrl.belief.known_techs.add("Monarchy")
+        self.assertEqual(ctrl._desired_government_upgrade(), "Monarchy")
+        ctrl.belief.government = "Monarchy"
+        self.assertIsNone(ctrl._desired_government_upgrade())
+        ctrl.belief.known_techs.add("The Republic")
+        self.assertEqual(ctrl._desired_government_upgrade(), "Republic")
+        ctrl.belief.government = "Republic"
+        ctrl.belief.known_techs.add("Democracy")
+        self.assertEqual(ctrl._desired_government_upgrade(), "Democracy")
+
+    def test_observe_frame_unpacks_real_science_and_government_menus(self):
+        from civ_env import observe_frame
+        sci = observe_frame(Image.open(FIX / "runtime_science.png"), captured_at=1.0)
+        self.assertEqual(sci.screen, ScreenKind.SCIENCE_MENU)
+        self.assertGreaterEqual(len(sci.menu_items), 2)
+        gov = observe_frame(Image.open(FIX / "government.png"), captured_at=2.0)
+        self.assertEqual(gov.screen, ScreenKind.GOVERNMENT_MENU)
+        self.assertGreaterEqual(len(gov.menu_items), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -71,8 +71,24 @@ def _has_white_popup(px) -> bool:
     return white >= 180
 
 
+def _has_green_note_box(px) -> bool:
+    """Detect Civ I's bright-green-bordered '--- CIVILIZATION NOTE ---' banner."""
+    # Top/bottom bright-green border lines (~(97,227,101)) span ~200px horizontally across x=56..264.
+    for y in range(12, 42):
+        bright_green = 0
+        for x in range(56, 265, 2):
+            r, g, b = px[x, y]
+            if r < 130 and g > 200 and 70 <= b <= 140:
+                bright_green += 1
+        if bright_green >= 70:
+            return True
+    return False
+
+
 def _has_map_overlay_pixels(px) -> bool:
-    """Fast pixel-only screen gate: True if any dialog/menu box is drawn over the map."""
+    """Fast pixel-only screen gate: True if any dialog/menu/note box is drawn over the map."""
+    if _has_green_note_box(px):
+        return True
     # Menus & popups over the map draw large contiguous white (235,235,235) or
     # dialog-grey (138,138,142)/(154,154,154) rectangles inside x=84..312, y=16..188.
     white = 0
@@ -85,6 +101,24 @@ def _has_map_overlay_pixels(px) -> bool:
             elif (r, g, b) in ((138, 138, 142), (154, 154, 154)):
                 grey += 1
     return white >= 100 or grey >= 120
+
+
+def _is_danger_fullscreen(frame: _PixelFrame) -> bool:
+    """Detect fullscreen Save/AutoSave/Load disk prompts ('Press Escape to cancel.')."""
+    for needle in ("Save Game", "Escape to cancel", "drive contains"):
+        if menus.find_text(frame, needle, x0=40, x1=290, y0=50, y1=160, ink=menus.INK) is not None:
+            return True
+    return False
+
+
+def _is_palace_screen(frame: _PixelFrame) -> bool:
+    """Detect Civ I's Palace improvement prompt ('Which section shall we improve?')."""
+    for ink in ((255, 255, 255), (235, 235, 235)):
+        if menus.find_text(frame, "section", x0=30, x1=260, y0=12, y1=40, ink=ink) is not None:
+            return True
+        if menus.find_text(frame, "architecture", x0=20, x1=300, y0=12, y1=60, ink=ink) is not None:
+            return True
+    return False
 
 
 def classify_screen(img: Image.Image) -> ScreenKind:
@@ -104,6 +138,10 @@ def classify_screen(img: Image.Image) -> ScreenKind:
             return ScreenKind.DEFEAT
         if is_city_screen(frame.img):
             return ScreenKind.CITY
+        if _is_danger_fullscreen(frame):
+            return ScreenKind.POPUP
+        if _is_palace_screen(frame):
+            return ScreenKind.INFORMATIONAL
         if (
             quiz.result(frame) is None
             and menus.find_text(frame, "pictured below") is not None
@@ -131,7 +169,8 @@ def classify_screen(img: Image.Image) -> ScreenKind:
     # 3. Map view vs map-overlay popup
     if map_panel:
         if (
-            menus.unknown_city_dialog(frame) is not None
+            _has_green_note_box(frame.px)
+            or menus.unknown_city_dialog(frame) is not None
             or menus.map_dialog_bounds(frame) is not None
             or _has_white_popup(frame.px)
         ):
@@ -161,9 +200,15 @@ def observe_frame(img: Image.Image, captured_at: Optional[float] = None) -> Visi
             menu_title = res[0]
             menu_items = tuple(name for name, _, _ in res[1])
     elif kind == ScreenKind.SCIENCE_MENU:
-        menu_items = tuple(name for name, _, _ in menus.read_science_menu(frame))
+        res = menus.read_science_menu(frame)
+        if res is not None:
+            menu_title = res[0]
+            menu_items = tuple(name for name, _, _ in res[1])
     elif kind == ScreenKind.GOVERNMENT_MENU:
-        menu_items = tuple(name for name, _, _ in menus.read_government_menu(frame))
+        res = menus.read_government_menu(frame)
+        if res is not None:
+            menu_title = res[0]
+            menu_items = tuple(name for name, _, _ in res[1])
 
     if is_map_panel_present(frame.px):
         panel = decode_panel(frame.img)
