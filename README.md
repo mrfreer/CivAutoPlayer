@@ -1,6 +1,11 @@
 # Civ Auto-Player
 
-Reliability engineering review (November 30): see [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) for five architectural bottlenecks, action-verification gaps, fixed-save 100-turn benchmark, metrics, and the prioritized plan. The prepared benchmark has not run live; offline focused checks pass, but full-suite blockers remain. Gameplay policy is unchanged.
+**Project Charter (November 30):** See [CHARTER.md](CHARTER.md) for the locked-in architecture and direction: a **pure vision-only** gameplay agent targeting **Science / Spaceship victory** on **Chieftain → Warlord** first (with read-only RAM restricted strictly to the external evaluation harness, ML/LLM on hold, and historical reports archived under `docs/archive/`).
+
+- **Core test suite (100% green):** `python -m unittest discover -s .`
+- **Local HTTP server/telemetry tests:** `python -m unittest discover -s tests/server`
+
+Reliability engineering review (November 30): see [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) for five architectural bottlenecks, action-verification gaps, fixed-save 100-turn benchmark, metrics, and the prioritized plan.
 
 Quiz evidence checks (November 26): the handler now cross-checks its leading
 picture match against the printed manual-page range and offered prerequisites.

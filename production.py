@@ -283,14 +283,6 @@ def choose_by_rules(names, c, trace=None):
         return next((p for p in pref if p in names), None)
 
     original_names=list(names)
-    if c.get('bot_profile')=='berzerker':
-        import berzerker
-        pick=berzerker.choose_build(names)
-        if pick is not None:
-            if trace is not None:trace.update(selected=pick,winning_rule='berzerker_all_out_attack',
-                settler_constraints=['berzerker_attack_priority'],filtered_options=[],
-                candidates=[dict(item=pick,rule='berzerker_all_out_attack',available=True)])
-            return pick
     if c.get('reserve_capital_growth') and any(n != 'Settlers' and n not in WONDERS for n in names):
         names = [n for n in names if n != 'Settlers']
 

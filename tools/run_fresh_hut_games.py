@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import sys,os,shutil,json,argparse
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 import batch,paired_comparison as paired,bot_profiles
-from launch_attacking_12hour import free_commit
+from batch import free_commit
 
 def main():
     parser=argparse.ArgumentParser()

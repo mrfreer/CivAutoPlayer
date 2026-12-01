@@ -9,7 +9,7 @@ ACTIVE_NAMES = {DEFAULT_PROFILE: 'Civ Bot'}
 
 
 def army_profile(profile):
-    return profile in ('army-aggressive', 'surprise-attack', 'berzerker')
+    return profile in ('army-aggressive', 'surprise-attack')
 
 
 def campaign_ready(cities, gold):
@@ -35,7 +35,7 @@ def aggressive_guard(profile,city,capital,retained,nearby_attack_strength):
 
 def campaign_hostile(profile,me,diplomacy,surprise_targets=()):
     """Peace stays protected except explicitly authorized surprise rivals."""
-    return {c for c in range(8) if c!=me and (profile=='berzerker' or c==0 or
+    return {c for c in range(8) if c!=me and (c==0 or
         (profile=='surprise-attack' and c in surprise_targets) or
         (not diplomacy(me,c).get('peace') and
          (army_profile(profile) or diplomacy(me,c).get('war'))))}

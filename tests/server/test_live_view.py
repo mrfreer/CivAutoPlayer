@@ -7,12 +7,13 @@ from PIL import Image
 import io
 import live_view,telemetry_server
 
-spec=importlib.util.spec_from_file_location('live_capture',Path(__file__).parent/'deploy/digitalocean/live_capture.py')
+REPO_ROOT = Path(__file__).resolve().parents[2]
+spec=importlib.util.spec_from_file_location('live_capture',REPO_ROOT/'deploy/digitalocean/live_capture.py')
 capture=importlib.util.module_from_spec(spec);spec.loader.exec_module(capture)
 
 class LiveViewTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(dir=Path(__file__).parent/'build');self.root=Path(self.temp.name)
+        self.temp=tempfile.TemporaryDirectory(dir=REPO_ROOT/'build');self.root=Path(self.temp.name)
         self.env=patch.dict(os.environ,CIV_LIVE_DIRECTORY=str(self.root));self.env.start()
     def tearDown(self):self.env.stop();self.temp.cleanup()
     def publish(self,stamp=None,**extra):

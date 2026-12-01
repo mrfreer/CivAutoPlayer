@@ -33,7 +33,6 @@ import unit_roster
 import unit_selection
 import quick_selection
 import unit_readiness
-import berzerker
 import worker_notice
 import research_budget
 import turn_accounting
@@ -1324,17 +1323,13 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
             if me0 is not None:
                 near0 = next((n for cc, n, _ in self.threats(s0, me0)
                               if cc['id'] == rec0['id']), [])
-                if (getattr(self,'bot_profile','standard')!=berzerker.PROFILE
-                        and self.protect_project(rec0, near0, self.city_defenders(s0, me0, rec0))):
+                if self.protect_project(rec0, near0, self.city_defenders(s0, me0, rec0)):
                     log(f"  {city}: preserving invested project ({rec0['shields']} shields); no survival emergency")
                     self.force_defender.discard(city)
                     self.press('esc')
                     self.wait_change(f, 1)
                     return True
-        if getattr(self,'bot_profile','standard')==berzerker.PROFILE and berzerker.choose_build(names):
-            pick=production.choose_by_rules(names,{'bot_profile':berzerker.PROFILE},self.production_trace)
-            self.planner.chosen.setdefault(city, []).append(pick)
-        elif city in self.force_temple and "Temple" in names:
+        if city in self.force_temple and "Temple" in names:
             forced_choice = "temple"
             pick = "Temple"
             self.production_trace["source"] = "safety_rule"
@@ -1468,9 +1463,6 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
             if evidence['override']:
                 log(f'  PROJECT OVERRIDE: {city}: {evidence}')
                 self.production_trace['project_override']=evidence
-            elif getattr(self,'bot_profile','standard')==berzerker.PROFILE:
-                self.production_trace['project_change']={'reason':'berzerker_attack_priority',
-                    'invested_shields':rec0.get('shields',0)}
             else:
                 log(f'  {city}: replacing an already-completed project')
                 self.production_trace['project_change']={'reason':'already_completed',
@@ -1725,7 +1717,6 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
     def city_need(self, s, me, city, near):
         """Defenders a city should have: 2 for the capital and any city of
         size 3+, otherwise 1; plus one per nearby enemy (max 3)."""
-        if getattr(self,'bot_profile','standard')==berzerker.PROFILE:return 0
         base = 2 if city["size"] >= 3 or city["name"] == self.capital_name(s, me) else 1
         if getattr(self,'city_security',None) and self.city_security.recent(city):base=max(base,2)
         return min(3, max(base, 1 + len(near)))
@@ -1821,7 +1812,6 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
                 log(f"  {name} {why} - choosing what to build next")
                 if self.open_city(f, name):
                     return True
-        if getattr(self,'bot_profile','standard')==berzerker.PROFILE:return False
         for city, near, defenders in self.threats(s, me):
             if self.protect_project(city, near, defenders):
                 continue
@@ -2054,8 +2044,7 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
                 return True
         security_snapshot=self.snap(max_age=0)
         security_me=self.my_civ(security_snapshot) if security_snapshot else None
-        if (getattr(self,'bot_profile','standard')!=berzerker.PROFILE
-                and security_me is not None and self.security_actions(f,security_snapshot,security_me)):return True
+        if security_me is not None and self.security_actions(f,security_snapshot,security_me):return True
         s_gov = self.snap()
         me_gov = self.my_civ(s_gov) if s_gov else None
         if s_gov is not None and me_gov is not None and \
@@ -2876,16 +2865,15 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
                 continue
             self.surprise_order = None
             if (direction is not None and state is not None and not stack
-                    and getattr(self,'bot_profile','standard') in (surprise_attack.PROFILE,berzerker.PROFILE)):
+                    and getattr(self,'bot_profile','standard') == surprise_attack.PROFILE):
                 snapshot = self.snap(max_age=0)
                 me = self.my_civ(snapshot) if snapshot is not None else None
                 policy = getattr(self,'surprise_policy',None)
-                reckless=getattr(self,'bot_profile','standard')==berzerker.PROFILE
-                if me is not None and (policy is not None or reckless):
-                    permitted = set(range(8))-{me} if reckless else {c for c,end in policy.authorized.items() if len(self.turns_seen)<end}
+                if me is not None and policy is not None:
+                    permitted = {c for c,end in policy.authorized.items() if len(self.turns_seen)<end}
                     self.surprise_order = surprise_attack.order_context(snapshot,me,uid,state[:2],
                         ((state[0]+direction[0])%terrain.W,state[1]+direction[1]),len(self.turns_seen),permitted,
-                        min_attack=1 if reckless else 3)
+                        min_attack=3)
             self.last_key = k
             lease=getattr(self,'selection_lease',None)
             quick_order=((getattr(self,'identity_marker',None) or {}).get('reason')=='verified_identity_reuse' and lease is not None)
@@ -3470,17 +3458,6 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
         # memory position in our city must still trigger garrison protection.
         in_city = in_city or here_city is not None
 
-        if unit and getattr(self,'bot_profile','standard')==berzerker.PROFILE:
-            world=terrain.read_map(self.state)
-            guard=getattr(self,'rejected_moves',None)
-            choice=berzerker.attack_step(s,me,unit,world,guard.edges(unit['id'],turn) if guard else ()) if world else None
-            if choice:
-                step,target=choice
-                if getattr(self,'recorder',None):self.recorder.event('berzerker_attack_plan',
-                    turn=turn,unit_id=unit['id'],target=target,step=step,
-                    verification='planned_not_combat_confirmed')
-                return [DIRS[step]]
-            return self.explore_keys(pos,frame,cities)
         if unit:
             security_order=self.security_order(s,me,unit,here_city,pos,cities,frame)
             if security_order is not None:return security_order
@@ -3680,8 +3657,7 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
 
     def handle_surprise_treaty(self, frame):
         context=getattr(self,'surprise_order',None)
-        reckless=getattr(self,'bot_profile','standard')==berzerker.PROFILE
-        if (getattr(self,'bot_profile','standard')!=surprise_attack.PROFILE and not reckless) or not context:
+        if getattr(self,'bot_profile','standard')!=surprise_attack.PROFILE or not context:
             return False
         self.surprise_order=None  # authorization cannot spill into another popup
         if context['turn']!=len(self.turns_seen):return False
@@ -3690,10 +3666,10 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
         s=self.snap(max_age=0)
         me=self.my_civ(s) if s is not None else None
         policy=getattr(self,'surprise_policy',None)
-        if me!=context['me'] or (policy is None and not reckless):return False
-        permitted=set(range(8))-{me} if reckless else {c for c,end in policy.authorized.items() if len(self.turns_seen)<end}
+        if me!=context['me'] or policy is None:return False
+        permitted={c for c,end in policy.authorized.items() if len(self.turns_seen)<end}
         checked=surprise_attack.order_context(s,me,context['unit_id'],context['origin'],
-            context['target'],len(self.turns_seen),permitted,min_attack=1 if reckless else 3)
+            context['target'],len(self.turns_seen),permitted,min_attack=3)
         if checked!=context:return False
         if not self.select_item(frame,menu[1],'Break treaty',reader=surprise_attack.treaty_menu):
             return False
@@ -3703,7 +3679,6 @@ class Bot(city_security.DefenseMixin,exploration_director.ExplorationMixin):
         return True
 
     def refresh_campaign(self, s, me):
-        if getattr(self,'bot_profile','standard')==berzerker.PROFILE:return None
         if s is None or me is None or getattr(self, 'state', None) is None:
             return None
         if (getattr(self,'bot_profile','standard') in ('builder','science','balanced')

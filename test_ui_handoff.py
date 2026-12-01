@@ -71,11 +71,14 @@ class UIHandoffTests(unittest.TestCase):
         b,c,s=project_tests.ProjectTests().setup_bot();c.update(production=2,shields=12)
         s.unit_type=lambda k:dict(name='Phalanx');b.state=None;b.force_defender={'Rome'}
         b.planner=SimpleNamespace(chosen={});b.managed={};b.last_year='1000 BC';b.production_guard=diplomacy.ProgressGuard()
-        b.press=Mock();b.wait_change=Mock();b.select_item=Mock(return_value=True)
-        b.grab=Mock(return_value=SimpleNamespace(is_city_screen=lambda:False));b.my_civ=lambda state:1
+        closed=[False]
+        b.press=Mock(side_effect=lambda key:closed.__setitem__(0,True) if key=='esc' else None)
+        b.wait_change=Mock();b.select_item=Mock(return_value=True)
+        frame=SimpleNamespace(is_city_screen=lambda:False,is_map_view=lambda:True,has_popup=lambda:False)
+        b.grab=Mock(return_value=frame);b.my_civ=lambda state:1
         menu=('Rome',[('Phalanx',10,100)])
-        with patch('civbot.production.read_menu',side_effect=[menu,menu,None]),patch('civbot.production.highlighted_item',return_value=0),patch('civbot.time.sleep'):
-            self.assertTrue(b.choose_production(object()))
+        with patch('civbot.production.read_menu',side_effect=lambda _f:None if closed[0] else menu),patch('civbot.production.highlighted_item',return_value=0),patch('civbot.time.sleep'):
+            self.assertTrue(b.choose_production(frame))
         b.press.assert_called_once_with('esc');self.assertEqual(c['shields'],12)
 
 if __name__=='__main__':unittest.main()

@@ -12,9 +12,12 @@ import telemetry_uploader as client
 import telemetry_storage
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
 class TelemetryTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(dir=Path(__file__).parent/'build');self.root=Path(self.temp.name)
+        self.temp=tempfile.TemporaryDirectory(dir=REPO_ROOT/'build');self.root=Path(self.temp.name)
         self.db=self.root/'collector.sqlite';server.initialize(self.db)
         self.tokens={}
         for who,role in [('pc-a','worker'),('pc-b','worker'),('operator','admin')]:

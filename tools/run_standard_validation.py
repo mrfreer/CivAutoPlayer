@@ -12,8 +12,34 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import batch
+import marshal
+import re
+import types
 import paired_comparison as paired
-from tools.run_quick_selection_comparison import audit
+
+
+def audit(binary, log_name='standard-validation-full-tests.log', extra_modules=()):
+    from PyInstaller.archive.readers import CArchiveReader
+    archive = CArchiveReader(str(binary))
+    pyz = archive.open_embedded_archive(next(n for n in archive.toc if n.startswith('PYZ')))
+    fields = ('co_code', 'co_names', 'co_varnames', 'co_argcount', 'co_posonlyargcount',
+              'co_kwonlyargcount', 'co_flags', 'co_stacksize', 'co_freevars', 'co_cellvars',
+              'co_exceptiontable')
+    def same(a, b):
+        if isinstance(a, types.CodeType):
+            return (isinstance(b, types.CodeType) and all(getattr(a, k) == getattr(b, k) for k in fields)
+                    and len(a.co_consts) == len(b.co_consts) and all(same(x, y) for x, y in zip(a.co_consts, b.co_consts)))
+        return type(a) == type(b) and a == b
+    checks = {}
+    base = ('civbot', 'quick_selection', 'unit_registry', 'unit_selection', 'expansion_trial',
+            'winio', 'production', 'expansion_policy', 'diplomacy', 'confirmation_guard')
+    for name in base + tuple(extra_modules):
+        frozen = marshal.loads(archive.extract(name)) if name == 'civbot' else pyz.extract(name)
+        checks[name] = same(compile((ROOT / (name + '.py')).read_bytes(), name + '.py', 'exec'), frozen)
+    assert all(checks.values()), checks
+    log = (ROOT / 'build' / log_name).read_text(encoding='utf-8')
+    assert '\nOK\n' in log and 'FAILED (' not in log
+    return dict(frozen_source_matches=checks, tests=int(re.search(r'Ran (\d+) tests', log).group(1)))
 
 
 def observations(folder):
@@ -57,8 +83,7 @@ def main():
     parser.add_argument('--capital-growth', action='store_true')
     args = parser.parse_args()
     growth = args.capital_growth
-    from launch_attacking_12hour import free_commit
-    if free_commit() < 2 * 1024**3 or shutil.disk_usage(ROOT).free < 5 * 1024**3:
+    if batch.free_commit() < 2 * 1024**3 or shutil.disk_usage(ROOT).free < 5 * 1024**3:
         raise RuntimeError('Insufficient resource reserve for validation')
     saves = paired.read(ROOT / 'build/pre-founding-starts-latest.json')['starts']
     if len(saves) != 4 or len({row['map_sha256'] for row in saves}) != 4:

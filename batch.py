@@ -4,6 +4,7 @@ Each trial ends at defeat or the declared turn horizon. Technical failures
 are attempts, never wins/losses or completed trials. No model training occurs.
 """
 import argparse
+import ctypes
 import json
 import os
 import re
@@ -13,6 +14,21 @@ import sys
 import time
 import hashlib
 import bot_profiles
+
+
+class _MemoryStatus(ctypes.Structure):
+    _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
+        (name, ctypes.c_ulonglong) for name in (
+            'total_phys', 'avail_phys', 'total_page', 'avail_page',
+            'total_virtual', 'avail_virtual', 'extended')]
+
+
+def free_commit():
+    memory = _MemoryStatus()
+    memory.length = ctypes.sizeof(memory)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)):
+        raise OSError('Cannot measure memory headroom')
+    return memory.avail_page
 
 
 def read_json(path):

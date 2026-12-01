@@ -49,12 +49,31 @@ def informational(frame):
 
 @lru_cache(maxsize=4)
 def artwork(name):
-    root = (Path(sys._MEIPASS) / 'scene_assets' if getattr(sys, 'frozen', False)
-            else Path.home() / 'Downloads' / 'CIVILIZATION')
-    try:
-        return np.asarray(picfile.load(root / name), dtype=np.int16)
-    except (OSError, ValueError):
-        return None
+    import os
+    candidates = []
+    if getattr(sys, 'frozen', False):
+        candidates.append(Path(sys._MEIPASS) / 'scene_assets')
+    else:
+        env_dir = os.environ.get('CIV_GAME_DIR')
+        if env_dir:
+            candidates.append(Path(env_dir))
+        here = Path(__file__).parent
+        latest = here / 'build' / 'worker-package-latest.json'
+        try:
+            if latest.is_file():
+                pkg = Path(json.loads(latest.read_text(encoding='utf-8'))['folder']) / 'game'
+                candidates.append(pkg)
+        except (OSError, ValueError, KeyError):
+            pass
+        candidates.append(Path.home() / 'Downloads' / 'CIVILIZATION')
+    for root in candidates:
+        path = root / name
+        try:
+            if path.is_file():
+                return np.asarray(picfile.load(path), dtype=np.int16)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def ending(frame):
