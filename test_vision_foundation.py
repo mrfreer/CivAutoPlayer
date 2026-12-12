@@ -92,9 +92,11 @@ class PureVisionDecoderTests(unittest.TestCase):
         self.assertEqual(classify_screen(Image.open(FIX / "readiness_unknown_city.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "chieftain_green_note.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "zoc_red_note.png")), ScreenKind.POPUP)
+        self.assertEqual(classify_screen(Image.open(FIX / "small_grey_popup.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "palace_improve.png")), ScreenKind.INFORMATIONAL)
         self.assertEqual(classify_screen(Image.open(FIX / "palace_select_style.png")), ScreenKind.INFORMATIONAL)
         self.assertEqual(classify_screen(Image.open(FIX / "newspaper_revolution.png")), ScreenKind.INFORMATIONAL)
+        self.assertEqual(classify_screen(Image.open(FIX / "rival_spaceship_notice.png")), ScreenKind.INFORMATIONAL)
         self.assertEqual(classify_screen(Image.open(FIX / "autosave_3000bc.png")), ScreenKind.POPUP)
         self.assertEqual(classify_screen(Image.open(FIX / "f1_city_status.png")), ScreenKind.ADVISOR_F1)
         self.assertEqual(classify_screen(Image.open(FIX / "f6_science.png")), ScreenKind.ADVISOR_F6)
@@ -106,6 +108,8 @@ class PureVisionDecoderTests(unittest.TestCase):
         prod_src = normalize_frame(Image.open(FIX / "runtime_production.png"))
         city_base.paste(prod_src.crop((82, 8, 270, 96)), (82, 8))
         self.assertEqual(classify_screen(city_base), ScreenKind.PRODUCTION_MENU)
+        # Deep-space launch/arrival cutscene ("set forth on a journey") must never trip unknown_screen_stall
+        self.assertEqual(classify_screen(Image.open(FIX / "space_cutscene.png")), ScreenKind.INFORMATIONAL)
 
     def test_f1_city_status_and_f6_science_decoders(self):
         from civ_env.advisors import decode_f1_city_status, decode_f6_science_report
@@ -206,6 +210,429 @@ class PureVisionDecoderTests(unittest.TestCase):
         self.assertEqual(terrain_yield("Grassland", irrigated=True, road=True, government="Republic"), (3, 0, 2))
         self.assertEqual(terrain_yield("Hills", mined=True, railroad=True, government="Monarchy"), (1, 4, 0))
         self.assertEqual(terrain_yield("River", irrigated=True, railroad=True, government="Democracy"), (4, 0, 2))
+
+    def test_blocked_unit_minimap_blink_never_loops(self):
+        """Regression: +-1px minimap blink noise must never fake a verified move or loop forever."""
+        from civ_env.controller import VisionController
+        from civ_env.types import ActionStatus
+
+        base = Image.open(FIX / "crowded_map.png").convert("RGB")
+        blinky = base.copy()
+        # Toggle 1 explored pixel inside the minimap (x=1..78, y=8..55) to mimic a blinking active unit
+        blinky.putpixel((20, 20), (235, 235, 235))
+        frames = [base, blinky]
+        idx = [0]
+        now = [0.0]
+        sent: list[str] = []
+
+        def fake_capture():
+            img = frames[idx[0] % 2]
+            idx[0] += 1
+            return img
+
+        def fake_sleep(dt: float):
+            now[0] += dt
+
+        ctrl = VisionController(
+            capture_fn=fake_capture,
+            send_key_fn=sent.append,
+            sleep_fn=fake_sleep,
+            clock_fn=lambda: now[0],
+        )
+        ctrl.agent.cities_founded_est = 3
+        ctrl.belief.turns_observed = 100
+
+        _, res1 = ctrl.step()
+        self.assertEqual(res1.status, ActionStatus.UNCHANGED)
+        self.assertGreaterEqual(len(ctrl.agent.blocked_dirs), 1)
+
+        _, res2 = ctrl.step()
+        self.assertNotEqual(res1.action, res2.action)
+
+        # Within <= 10 steps on a frozen map, same_unit_stuck_guard must escape with Space
+        saw_guard = False
+        for _ in range(10):
+            _, r = ctrl.step()
+            if r.reason == "same_unit_stuck_guard" or r.action.endswith(":space"):
+                saw_guard = True
+                break
+        self.assertTrue(saw_guard, f"Expected same_unit_stuck_guard escape, sent={sent}")
+
+    def test_live_spaceship_screen_classified_and_respects_zero_prob(self):
+        """Verified live capture of Civ I's Roman SpaceShip screen classifies as SPACESHIP."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_screen.png") as sp_img:
+            frame = sp_img.copy()
+        self.assertEqual(classify_screen(frame), ScreenKind.SPACESHIP)
+
+        # At 0% Prob. of Success, controller must close preview (never launch a 0% ship!)
+        sent: list[str] = []
+        clicked: list[tuple[int, int]] = []
+        now = [0.0]
+
+        def fake_sleep(dt: float):
+            now[0] += dt
+
+        ctrl = VisionController(
+            capture_fn=lambda: frame,
+            send_key_fn=sent.append,
+            send_click_fn=lambda x, y: clicked.append((x, y)),
+            sleep_fn=fake_sleep,
+            clock_fn=lambda: now[0],
+        )
+        ctrl.spaceship_screens_seen = 20
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.SPACESHIP)
+        self.assertEqual(res.action, "spaceship:close")
+        self.assertEqual(clicked, [])
+        self.assertFalse(ctrl.agent.spaceship_launched)
+
+    def test_quiz_unique_page_option_candidate_solves_explosives(self):
+        """Regression: unique manual page+option intersection solves Explosives without AttributeError."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "quiz_explosives.png") as q_img:
+            frame = q_img.copy()
+        self.assertEqual(classify_screen(frame), ScreenKind.QUIZ)
+
+        # Simulate moving highlight down 2 rows to 'Gunpowder and Chemistry' (y=110) and pressing Enter.
+        import numpy as np
+
+        arr0 = np.asarray(frame.convert("RGB"))
+        cyan_mask = (arr0[:, :, 0] == 12) & (arr0[:, :, 1] == 227) & (arr0[:, :, 2] == 235)
+        bg_color = np.array([235, 235, 235], dtype=np.uint8)
+        plain = arr0.copy()
+        plain[cyan_mask] = bg_color
+
+        def _frame_with_hl(y_top: int) -> Image.Image:
+            a = plain.copy()
+            band = a[y_top : y_top + 8, 102:280]
+            bg_m = (band[:, :, 0] == 235) & (band[:, :, 1] == 235) & (band[:, :, 2] == 235)
+            band[bg_m] = [12, 227, 235]
+            return Image.fromarray(a)
+
+        row_ys = [94, 102, 110, 118, 126, 134, 142, 150]
+        state = {"row": 0, "done": False}
+        sent: list[str] = []
+        now = [0.0]
+
+        def fake_capture():
+            if state["done"]:
+                return Image.new("RGB", (320, 200), (0, 0, 0))
+            return _frame_with_hl(row_ys[state["row"]])
+
+        def fake_send_key(k: str):
+            sent.append(k)
+            if k == "down":
+                state["row"] = min(len(row_ys) - 1, state["row"] + 1)
+            elif k == "up":
+                state["row"] = max(0, state["row"] - 1)
+            elif k == "enter":
+                state["done"] = True
+
+        ctrl = VisionController(
+            capture_fn=fake_capture,
+            send_key_fn=fake_send_key,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.QUIZ)
+        self.assertIn("Gunpowder and Chemistry", res.action)
+        self.assertEqual(res.reason, "unique_page_option_candidate:Explosives")
+        self.assertEqual(sent, ["down", "down", "enter"])
+
+    def test_live_spaceship_type_dialog_picks_balanced_subparts(self):
+        """Regression: Type? subpart dialog over Spaceship screen uses SPACESHIP_NAVY ink and balances subparts."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_type_dialog.png") as dlg_img:
+            frame = dlg_img.copy()
+        with Image.open(FIX / "spaceship_screen.png") as plain_img:
+            plain = plain_img.copy()
+
+        self.assertEqual(classify_screen(frame), ScreenKind.SPACESHIP)
+
+        # Case 1: 00,000 pop -> clicks Habitation (y=93, x=117 -> click around x=129, y=96)
+        clicked: list[tuple[int, int]] = []
+        now = [0.0]
+        state = {"clicked": False}
+
+        def cap1():
+            return plain if state["clicked"] else frame
+
+        def clk1(x: int, y: int):
+            clicked.append((x, y))
+            state["clicked"] = True
+
+        ctrl = VisionController(
+            capture_fn=cap1,
+            send_key_fn=lambda k: None,
+            send_click_fn=clk1,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.SPACESHIP)
+        self.assertEqual(res.action, "spaceship_subpart:Habitation")
+        self.assertEqual(len(clicked), 1)
+        self.assertAlmostEqual(clicked[0][1], 96, delta=2)
+
+        # Case 2: Non-zero population (simulate 10,000 by clearing '00,000' -> fallback to Habitation=1, Support=0%)
+        # must pick Life Support (y=101 -> click around y=104)!
+        import numpy as np
+
+        arr2 = np.asarray(frame.convert("RGB")).copy()
+        arr2[24:31, 240:285] = [255, 255, 255]  # blank pop so pop_val is None -> relies on Habitation=1 & Support=0%
+        frame2 = Image.fromarray(arr2)
+        clicked2: list[tuple[int, int]] = []
+        state2 = {"clicked": False}
+
+        ctrl2 = VisionController(
+            capture_fn=lambda: plain if state2["clicked"] else frame2,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: (clicked2.append((x, y)), state2.__setitem__("clicked", True)),
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl2._ss_subparts_picked["Habitation"] = 1
+        _, res2 = ctrl2.step()
+        self.assertEqual(res2.action, "spaceship_subpart:Life Support")
+        self.assertEqual(len(clicked2), 1)
+        self.assertAlmostEqual(clicked2[0][1], 104, delta=2)
+
+        # Case 3: Habitation=1, Life Support=1, Support=100% (blank red Support row), Energy=0% -> Solar Panel (y=109)!
+        arr3 = arr2.copy()
+        arr3[31:39, 240:318] = [255, 255, 255]  # blank red 'Support: 0%'
+        frame3 = Image.fromarray(arr3)
+        clicked3: list[tuple[int, int]] = []
+        state3 = {"clicked": False}
+
+        ctrl3 = VisionController(
+            capture_fn=lambda: plain if state3["clicked"] else frame3,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: (clicked3.append((x, y)), state3.__setitem__("clicked", True)),
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl3._ss_subparts_picked["Habitation"] = 1
+        ctrl3._ss_subparts_picked["Life Support"] = 1
+        _, res3 = ctrl3.step()
+        self.assertEqual(res3.action, "spaceship_subpart:Solar Panel")
+        self.assertEqual(len(clicked3), 1)
+        self.assertAlmostEqual(clicked3[0][1], 112, delta=2)
+
+    def test_live_spaceship_launch_button_clicked_at_exact_box(self):
+        """Verified live capture with LAUNCH button (x=242..317, y=188..197) clicks centroid ~(277, 192)."""
+        import numpy as np
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_with_launch_btn.png") as sp_img:
+            frame = sp_img.copy()
+        self.assertEqual(classify_screen(frame), ScreenKind.SPACESHIP)
+
+        # Blank '--- 0% ---' so fallback launch trigger (spaceship_screens_seen >= 15) tests the LAUNCH click
+        arr = np.asarray(frame.convert("RGB")).copy()
+        arr[110:120, 240:318] = [255, 255, 255]
+        ready_frame = Image.fromarray(arr)
+
+        clicked: list[tuple[int, int]] = []
+        state = {"done": False}
+        now = [0.0]
+
+        ctrl = VisionController(
+            capture_fn=lambda: Image.new("RGB", (320, 200), (0, 0, 0)) if state["done"] else ready_frame,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: (clicked.append((x, y)), state.__setitem__("done", True)),
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl.spaceship_screens_seen = 15
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.SPACESHIP)
+        self.assertEqual(res.action, "spaceship:launch")
+        self.assertEqual(len(clicked), 1)
+        cx, cy = clicked[0]
+        self.assertTrue(242 <= cx <= 317 and 188 <= cy <= 197, f"Click {(cx, cy)} outside LAUNCH box")
+
+    def test_delayed_spaceship_type_dialog_caught_after_settle(self):
+        """Regression: delayed Type? dialog appearing 0.4s after Spaceship screen is caught instead of Space-skipped."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_with_launch_btn.png") as sp_img:
+            early = sp_img.copy()
+        with Image.open(FIX / "spaceship_type_dialog.png") as dlg_img:
+            settled = dlg_img.copy()
+
+        calls = {"n": 0, "clicked": False}
+        clicked: list[tuple[int, int]] = []
+        now = [0.0]
+
+        def cap():
+            calls["n"] += 1
+            if calls["clicked"]:
+                return early
+            # First capture shows spaceship while Civ I is still drawing Structurals;
+            # second capture (after 0.45s settle-wait) shows the popped Type? dialog!
+            return early if calls["n"] == 1 else settled
+
+        ctrl = VisionController(
+            capture_fn=cap,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: (clicked.append((x, y)), calls.__setitem__("clicked", True)),
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl._ss_subparts_picked["Habitation"] = 1
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.SPACESHIP)
+        self.assertEqual(res.action, "spaceship_subpart:Life Support")
+        self.assertEqual(len(clicked), 1)
+
+    def test_live_spaceship_energy_zero_bumps_structural_target(self):
+        """Regression: 12-Structural ship with Energy: 0% & Prob: 0% auto-bumps structural_target."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_energy_zero_12str.png") as sp_img:
+            frame = sp_img.copy()
+        self.assertEqual(classify_screen(frame), ScreenKind.SPACESHIP)
+
+        now = [0.0]
+        ctrl = VisionController(
+            capture_fn=lambda: frame,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: None,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        for k in ("Habitation", "Life Support", "Solar Panel", "Propulsion", "Fuel"):
+            ctrl._ss_subparts_picked[k] = 2
+        ctrl.agent.spaceship_parts_built = {"SS Structural": 12, "SS Component": 4, "SS Module": 6}
+        obs, res = ctrl.step()
+        self.assertEqual(obs.screen, ScreenKind.SPACESHIP)
+        self.assertEqual(res.action, "spaceship:close")
+        self.assertGreaterEqual(ctrl.agent.structural_target, 16)
+
+    def test_f6_science_report_52_techs_7px_pitch_exact(self):
+        """Regression: 52-tech late-game F6 at 7px row pitch decodes all 52 techs with zero misses."""
+        from civ_env.advisors import decode_f6_science_report
+
+        with Image.open(FIX / "f6_52techs.png") as f6_img:
+            report = decode_f6_science_report(f6_img)
+        self.assertIsNotNone(report)
+        self.assertEqual(report.government, "Republic")
+        self.assertEqual(len(report.known_techs), 52)
+        for must_have in (
+            "Alphabet",
+            "Democracy",
+            "Map Making",
+            "Medicine",
+            "Religion",
+            "Railroad",
+            "Physics",
+            "Invention",
+            "Chemistry",
+            "Advanced Flight",
+            "Banking",
+            "Trade",
+            "Space Flight",
+            "Metallurgy",
+            "Electricity",
+            "Genetic Eng",
+        ):
+            self.assertIn(must_have, report.known_techs)
+
+    def test_spaceship_launch_banner_and_alpha_centauri_arrival_victory(self):
+        """Regression: live launch banner parses arrival year (1959) and Hall of Fame / cutscene triggers VICTORY."""
+        from civ_env.controller import VisionController
+        from civ_env.screen import is_hall_of_fame_screen, is_space_cutscene_frame
+
+        with Image.open(FIX / "spaceship_launched_live.png") as launch_img:
+            launch_frame = launch_img.copy()
+        with Image.open(FIX / "overnight_hall_of_fame.png") as hof_img:
+            hof_frame = hof_img.copy()
+        with Image.open(FIX / "space_cutscene.png") as cut_img:
+            cut_frame = cut_img.copy()
+
+        self.assertEqual(classify_screen(launch_frame), ScreenKind.INFORMATIONAL)
+        self.assertTrue(is_hall_of_fame_screen(hof_frame))
+        self.assertTrue(is_space_cutscene_frame(cut_frame))
+
+        now = [0.0]
+        ctrl = VisionController(
+            capture_fn=lambda: launch_frame,
+            send_key_fn=lambda k: None,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl.agent.spaceship_launched = True
+        ctrl.belief.year = 1934
+        ctrl.step()
+        self.assertEqual(ctrl.agent.spaceship_arrival_year, 1959)
+        self.assertFalse(ctrl.victory_detected)
+
+        # At arrival year (1959), deep-space landing cutscene triggers VICTORY immediately
+        ctrl.belief.year = 1959
+        ctrl.capture = lambda: cut_frame
+        _, res_cut = ctrl.step()
+        self.assertEqual(res_cut.after_screen, ScreenKind.VICTORY)
+        self.assertTrue(ctrl.victory_detected)
+
+        # Hall of Fame after launch also triggers VICTORY cleanly
+        ctrl2 = VisionController(
+            capture_fn=lambda: hof_frame,
+            send_key_fn=lambda k: None,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl2.agent.spaceship_launched = True
+        _, res_hof = ctrl2.step()
+        self.assertEqual(res_hof.after_screen, ScreenKind.VICTORY)
+        self.assertTrue(ctrl2.victory_detected)
+
+    def test_spaceship_zero_population_reopens_habitation_module(self):
+        """Regression: Population 00,000 with Support 100% & Prob 100% (no LAUNCH btn) reopens SS Module."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_zero_pop_100prob.png") as sp_img:
+            frame = sp_img.copy()
+        self.assertEqual(classify_screen(frame), ScreenKind.SPACESHIP)
+
+        now = [0.0]
+        ctrl = VisionController(
+            capture_fn=lambda: frame,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: None,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl._ss_subparts_picked["Habitation"] = 1
+        ctrl.agent.spaceship_parts_built = {"SS Structural": 28, "SS Component": 9, "SS Module": 3}
+        _, res = ctrl.step()
+        self.assertEqual(res.action, "spaceship:close")
+        self.assertEqual(ctrl._ss_subparts_picked["Habitation"], 0)
+        self.assertEqual(ctrl.agent.spaceship_parts_built["SS Module"], 2)
+
+    def test_unconnected_first_component_mass_zero_never_wipes_counters(self):
+        """Regression: unconnected first Propulsion/Module shows Mass: 0 tons and must NOT reset counters."""
+        from civ_env.controller import VisionController
+
+        with Image.open(FIX / "spaceship_screen.png") as sp_img:
+            frame = sp_img.copy()
+        now = [0.0]
+        ctrl = VisionController(
+            capture_fn=lambda: frame,
+            send_key_fn=lambda k: None,
+            send_click_fn=lambda x, y: None,
+            sleep_fn=lambda dt: now.__setitem__(0, now[0] + dt),
+            clock_fn=lambda: now[0],
+        )
+        ctrl._ss_subparts_picked["Propulsion"] = 1
+        ctrl.agent.spaceship_parts_built["SS Component"] = 1
+        ctrl.step()
+        self.assertEqual(ctrl._ss_subparts_picked["Propulsion"], 1)
+        self.assertEqual(ctrl.agent.spaceship_parts_built["SS Component"], 1)
 
 
 if __name__ == "__main__":

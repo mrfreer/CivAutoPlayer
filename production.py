@@ -86,6 +86,11 @@ def read_menu(frame):
             if title_y is None:
                 title_y = y - 8
             y += 8
+        elif items and y - items[-1][1] <= 12 and re.search(r"\bmore\b", text.lower()) and "turn" not in text.lower():
+            segs = ocr.segment(px, 0, 320, y)
+            x = segs[-1][0] if segs else items[-1][2]
+            items.append(("More...", y, x))
+            y += 8
         else:
             y += 1
     if not items:
@@ -151,7 +156,13 @@ def read_small_menu(frame):
         text = "".join(ch for ch, _ in chars)
         m = SMALL_RE.search(text)
         if not m:
-            y += 1
+            if items and y - items[-1][1] <= 10 and re.search(r"\bmore\b", text.lower()) and "turn" not in text.lower():
+                segs = ocr.segment(px, 0, 320, y, 5)
+                x = segs[-1][0] if segs else items[-1][2]
+                items.append(("More...", y, x))
+                y += 6
+            else:
+                y += 1
             continue
         raw = text[:m.start()].rstrip()
         hit = ocr.resolve(raw, _UPPER)

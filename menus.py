@@ -219,7 +219,7 @@ def read_science_menu(frame):
     x0, y0, x1, y1 = bounds
     heading = ' '.join(t for _, _, t in rows(frame, x0=x0, x1=x1, y0=y0,
                                             y1=min(y1, title[0]+32), ink=(235,235,235)))
-    if 'discovery' not in heading or 'wise men' not in heading:
+    if 'discovery' not in heading or ('wise men' not in heading and 'scientists' not in heading):
         return None
     choices = find_words(frame, TECHS, x0=x0, x1=x1, y0=title[0]+24, y1=y1)
     return ('science', choices) if len(choices) >= 2 else None

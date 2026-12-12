@@ -17,7 +17,10 @@ class CityBelief:
     population_people: Optional[int] = None
     buildings: set[str] = field(default_factory=set)
     current_production: Optional[str] = None
+    last_seen_production: Optional[str] = None
+    last_seen_shields: Optional[int] = None
     last_seen_year: Optional[int] = None
+    stalled_f1_checks: int = 0
 
 
 class WorldBelief:

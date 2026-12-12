@@ -84,6 +84,16 @@ def run_pilot(
     ]
     proc = subprocess.Popen(cmd, cwd=str(run_dir))
 
+    # Keep Windows awake only while this benchmark pilot is actively running
+    # (official Win32 SetThreadExecutionState; automatically cleared in finally).
+    _es_set = False
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        _es_set = True
+    except Exception:
+        pass
+
     report: dict = {
         "started_at": datetime.now(timezone.utc).isoformat(),
         "run_dir": str(run_dir),
@@ -132,16 +142,75 @@ def run_pilot(
 
         start_native: Optional[int] = None
         last_scored_turn: Optional[int] = None
+        last_heartbeat_turn: int = -1
+        saved_spaceship_shot = False
+        arrival_shots = 0
+        fame_path = run_dir / "game" / "FAME.DTA"
+        fame_init = fame_path.read_bytes() if fame_path.is_file() else b""
         had_cities = False
         me_civ: Optional[int] = None
         recent_actions: list[dict] = []
         decision_log: list[dict] = []
         loop_start = time.monotonic()
+        active_seconds = 0.0
+        last_step_ts = loop_start
 
-        while time.monotonic() - loop_start < max_seconds:
+        while active_seconds < max_seconds:
+            now_ts = time.monotonic()
+            active_seconds += min(max(0.0, now_ts - last_step_ts), 60.0)
+            last_step_ts = now_ts
             # Capture isolated ground-truth snapshot BEFORE controller mutates the turn
             pre_snap = oracle_gs.snapshot()
             obs, res = controller.step()
+            if obs.screen == ScreenKind.ADVISOR_F6 and controller.last_f6_img is not None:
+                try:
+                    controller.last_f6_img.save(run_dir / "f6_screen.png")
+                except Exception:
+                    pass
+            if controller.last_spaceship_img is not None and (
+                res.action == "open_world_spaceships"
+                or (obs.screen == ScreenKind.SPACESHIP and res.action == "spaceship:close")
+            ):
+                try:
+                    controller.last_spaceship_img.save(run_dir / "spaceship_screen.png")
+                except Exception:
+                    pass
+            elif res.action.startswith("spaceship_subpart:") and not saved_spaceship_shot:
+                try:
+                    winio.capture(hwnd).save(run_dir / "spaceship_subpart.png")
+                    saved_spaceship_shot = True
+                except Exception:
+                    pass
+            elif res.action == "spaceship:close" and res.after_screen == ScreenKind.SPACESHIP:
+                try:
+                    winio.capture(hwnd).save(run_dir / "spaceship_unknown_close.png")
+                except Exception:
+                    pass
+            if res.action in ("spaceship:launch", "spaceship:launch_confirmed"):
+                try:
+                    winio.capture(hwnd).save(run_dir / "spaceship_launched.png")
+                except Exception:
+                    pass
+            if obs.screen == ScreenKind.VICTORY or res.after_screen == ScreenKind.VICTORY or controller.victory_detected:
+                try:
+                    winio.capture(hwnd).save(run_dir / "victory_screen.png")
+                except Exception:
+                    pass
+            if (
+                controller.agent.spaceship_launched
+                and arrival_shots < 12
+                and obs.screen != ScreenKind.MAP
+                and controller.belief.year is not None
+                and (
+                    controller.agent.spaceship_arrival_year is None
+                    or controller.belief.year >= controller.agent.spaceship_arrival_year - 2
+                )
+            ):
+                try:
+                    winio.capture(hwnd).save(run_dir / f"arrival_{arrival_shots:02d}.png")
+                    arrival_shots += 1
+                except Exception:
+                    pass
             entry = {
                 "step": controller.steps_taken,
                 "screen": obs.screen.value,
@@ -162,13 +231,17 @@ def run_pilot(
                     "rate:",
                     "revolution:",
                     "f1_queue_switch:",
+                    "f1_queue_buy:",
                     "f1_synced:",
                     "open_city:",
                     "city_click_change",
+                    "city_rush_buy:",
                     "f6_synced:",
                     "palace:",
                     "quiz:",
                     "spaceship:",
+                    "spaceship_subpart:",
+                    "open_world_spaceships",
                     "unit:Settlers:b",
                 )
             ):
@@ -178,8 +251,19 @@ def run_pilot(
             snap = oracle_gs.snapshot()
             score_snap = pre_snap if (pre_snap is not None and res.action == "end_turn") else snap
             if snap is not None:
-                if me_civ is None and controller.belief.active_unit is not None:
-                    me_civ = snap.civ_id(controller.belief.active_unit.civ_adj) or 1
+                if me_civ is None:
+                    if controller.belief.active_unit is not None:
+                        me_civ = snap.civ_id(controller.belief.active_unit.civ_adj) or 1
+                    elif controller.belief.cities:
+                        first_city = next(iter(controller.belief.cities)).lower()
+                        for c_info in snap.cities():
+                            if str(c_info.get("name", "")).lower() == first_city:
+                                me_civ = c_info.get("owner")
+                                break
+                        if me_civ is None:
+                            me_civ = snap.civ_id("Romans") or 1
+                    elif obs.screen == ScreenKind.MAP and save_dir is not None:
+                        me_civ = snap.civ_id("Romans") or 1
                 if me_civ is not None:
                     oracle = extract_oracle_state(snap, me_civ)
                     if oracle.own_cities > 0:
@@ -193,6 +277,7 @@ def run_pilot(
                             sample = {
                                 "native_turn": oracle.native_turn,
                                 "elapsed_turns": elapsed_turns,
+                                "year": oracle.year,
                                 "accuracy": round(ps.accuracy, 4),
                                 "checks_passed": ps.checks_passed,
                                 "checks_total": ps.checks_total,
@@ -215,6 +300,19 @@ def run_pilot(
                                 }
                             report["perception_samples"].append(sample)
                             last_scored_turn = oracle.native_turn
+                            if elapsed_turns // 25 > last_heartbeat_turn:
+                                last_heartbeat_turn = elapsed_turns // 25
+                                own_c = snap.cities(me_civ)
+                                bld_cnt = sum(bin(c.get("buildings", 0)).count("1") for c in own_c)
+                                riot_cnt = sum(1 for c in own_c if c.get("disorder"))
+                                print(
+                                    f"[T{elapsed_turns:03d} {oracle.year:+d} | {time.monotonic()-loop_start:5.0f}s] "
+                                    f"cities={oracle.own_cities} pop={oracle.own_population} units={oracle.own_units} "
+                                    f"bld={bld_cnt} riot={riot_cnt} gov={oracle.government} "
+                                    f"techs={len(snap.techs(me_civ))}/{len(controller.belief.known_techs)} gold={oracle.gold}",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
                         outcome = detect_outcome(oracle, had_cities=had_cities, screen=obs.screen)
                         if outcome != GameOutcome.IN_PROGRESS:
                             report["outcome"] = outcome.value
@@ -224,7 +322,21 @@ def run_pilot(
                             report["stop_reason"] = "turn_limit"
                             break
 
-            if obs.screen in (ScreenKind.DEFEAT, ScreenKind.VICTORY):
+            fame_updated = fame_path.is_file() and fame_path.read_bytes() != fame_init
+            if controller.victory_detected or obs.screen == ScreenKind.VICTORY or res.after_screen == ScreenKind.VICTORY:
+                report["outcome"] = GameOutcome.SPACESHIP_VICTORY.value
+                report["stop_reason"] = GameOutcome.SPACESHIP_VICTORY.value
+                break
+            if (
+                controller.agent.spaceship_launched
+                and had_cities
+                and fame_updated
+            ):
+                report["outcome"] = GameOutcome.SPACESHIP_VICTORY.value
+                report["stop_reason"] = GameOutcome.SPACESHIP_VICTORY.value
+                break
+            if obs.screen == ScreenKind.DEFEAT:
+                report["outcome"] = GameOutcome.DEFEAT.value
                 report["stop_reason"] = obs.screen.value
                 break
 
@@ -236,6 +348,19 @@ def run_pilot(
             if samples
             else None
         )
+        final_snap = oracle_gs.snapshot()
+        final_techs = sorted(final_snap.techs(me_civ)) if (final_snap is not None and me_civ is not None) else []
+        final_cities = [
+            {
+                "name": c.get("name"),
+                "size": c.get("size"),
+                "production": c.get("production"),
+                "shields": c.get("shields"),
+                "disorder": c.get("disorder"),
+                "buildings_count": bin(c.get("buildings", 0)).count("1"),
+            }
+            for c in (final_snap.cities(me_civ) if (final_snap is not None and me_civ is not None) else [])
+        ]
         report.update({
             "finished_at": datetime.now(timezone.utc).isoformat(),
             "wall_seconds": round(wall_s, 2),
@@ -245,8 +370,13 @@ def run_pilot(
             "mean_perception_accuracy": round(mean_acc, 4) if mean_acc is not None else None,
             "stop_reason": report["stop_reason"] or "wall_limit",
             "decisions_count": len(decision_log),
-            "decision_log": decision_log[-60:],
+            "decision_log": decision_log[-80:],
             "recent_actions": recent_actions,
+            "final_techs_oracle": final_techs,
+            "final_cities_oracle": final_cities,
+            "final_spaceship_vision": dict(controller.agent.spaceship_parts_built),
+            "spaceship_launched": controller.agent.spaceship_launched,
+            "spaceship_arrival_year": controller.agent.spaceship_arrival_year,
         })
         try:
             if hwnd is not None:
@@ -263,6 +393,25 @@ def run_pilot(
             if samples
             else None
         )
+        fame_updated = fame_path.is_file() and fame_path.read_bytes() != fame_init
+        if controller.agent.spaceship_launched and had_cities and fame_updated:
+            report["outcome"] = GameOutcome.SPACESHIP_VICTORY.value
+            stop_str = GameOutcome.SPACESHIP_VICTORY.value
+        else:
+            stop_str = str(exc)
+        final_snap = oracle_gs.snapshot()
+        final_techs = sorted(final_snap.techs(me_civ)) if (final_snap is not None and me_civ is not None) else []
+        final_cities = [
+            {
+                "name": c.get("name"),
+                "size": c.get("size"),
+                "production": c.get("production"),
+                "shields": c.get("shields"),
+                "disorder": c.get("disorder"),
+                "buildings_count": bin(c.get("buildings", 0)).count("1"),
+            }
+            for c in (final_snap.cities(me_civ) if (final_snap is not None and me_civ is not None) else [])
+        ]
         report.update({
             "finished_at": datetime.now(timezone.utc).isoformat(),
             "wall_seconds": round(wall_s, 2),
@@ -270,10 +419,15 @@ def run_pilot(
             "elapsed_native_turns": elapsed,
             "seconds_per_turn": round(wall_s / elapsed, 2) if elapsed > 0 else None,
             "mean_perception_accuracy": round(mean_acc, 4) if mean_acc is not None else None,
-            "stop_reason": str(exc),
+            "stop_reason": stop_str,
             "decisions_count": len(decision_log),
-            "decision_log": decision_log[-60:],
+            "decision_log": decision_log[-80:],
             "recent_actions": recent_actions,
+            "final_techs_oracle": final_techs,
+            "final_cities_oracle": final_cities,
+            "final_spaceship_vision": dict(controller.agent.spaceship_parts_built),
+            "spaceship_launched": controller.agent.spaceship_launched,
+            "spaceship_arrival_year": controller.agent.spaceship_arrival_year,
         })
         try:
             if hwnd is not None:
@@ -282,6 +436,12 @@ def run_pilot(
         except Exception:
             pass
     finally:
+        if _es_set:
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)  # ES_CONTINUOUS
+            except Exception:
+                pass
         proc.terminate()
         try:
             proc.wait(timeout=5)

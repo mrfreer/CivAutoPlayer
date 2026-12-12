@@ -126,24 +126,25 @@ SCIENCE_TECH_ORDER = (
     "Banking",
     "Medicine",
     "Construction",
-    # Phase 3: Railroads & Industrialization
+    # Phase 3: Railroads & Industrialization (exact minimal prereqs for Space Race!)
     "Steam Engine",
     "Railroad",
     "Industrialization",
     "The Corporation",
-    "Democracy",
-    "Theory of Gravity",
     "Physics",
     "Electricity",
     "Electronics",
     "Computers",
-    # Phase 4: Space Race Closure
+    # Phase 4: Space Race Closure (exact minimal 46-tech closure: Space Flight -> Plastics -> Robotics!)
     "Rocketry",
     "Space Flight",
     "Plastics",
+    "Robotics",
+    # Post-Space-Race optional advances
+    "Democracy",
+    "Theory of Gravity",
     "Superconductor",
     "Fusion Power",
-    "Robotics",
 )
 
 _BASE_YIELD = {
