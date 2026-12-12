@@ -65,7 +65,7 @@ def main():
         started=time.monotonic()
         try:
             frame=capture();atomic(args.output/'latest.png',frame)
-            status=dict(available=True,captured_at=time.time(),refresh_seconds=3,profile='balanced',progress=public_progress())
+            status=dict(available=True,captured_at=time.time(),refresh_seconds=3,profile='science',progress=public_progress())
         except Exception:
             status=dict(available=False,checked_at=time.time(),refresh_seconds=3,message='Waiting for the server game window.')
         atomic(args.output/'status.json',json.dumps(status).encode())

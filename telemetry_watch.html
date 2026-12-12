@@ -8,7 +8,7 @@
 <header><div class="eyebrow">The server's Civilization game</div><h1>Watch a civilization unfold.</h1><p>A front-row seat to the bot playing on our server. New game snapshots arrive about every three seconds.</p></header>
 <section class="viewer" aria-label="Live server game"><div class="bar"><div><strong id="state" class="badge" role="status">CONNECTING</strong><div id="freshness">Looking for the current game…</div></div><button id="pause" type="button">Pause viewing</button></div>
 <div class="screen"><img id="game" alt="Current Civilization game screen from the server bot" hidden><div id="empty" class="placeholder">Waiting for the server game window…</div></div>
-<div class="meta"><div><span>Personality</span><strong>Balanced</strong></div><div><span>Reported turns</span><strong id="turn">—</strong></div><div><span>Game year</span><strong id="year">—</strong></div></div></section>
+<div class="meta"><div><span>Strategy</span><strong>Science first</strong></div><div><span>Reported turns</span><strong id="turn">—</strong></div><div><span>Game year</span><strong id="year">—</strong></div></div></section>
 <p class="note">This is the server bot, not the desktop test fleet. Viewing is read-only. Pause stops refreshing your view; the bot keeps playing. Only the latest screenshot is retained for this feed.</p><p class="note">Turn and year come from the worker's progress report and can trail the picture. Menu screens and brief waits between games are normal.</p></main>
 <script>
 const state=document.getElementById('state'),fresh=document.getElementById('freshness'),img=document.getElementById('game'),empty=document.getElementById('empty'),button=document.getElementById('pause');

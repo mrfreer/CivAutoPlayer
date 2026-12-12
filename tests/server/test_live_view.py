@@ -34,6 +34,11 @@ class LiveViewTests(unittest.TestCase):
     def test_bad_or_oversized_metadata_does_not_break_feed(self):
         self.publish(progress=[]);self.assertFalse(live_view.status()['available'])
         (self.root/'status.json').write_bytes(b' '*8193);self.assertFalse(live_view.status()['available'])
+    def test_science_feed_labels_current_worker_without_relabeling_legacy_frames(self):
+        self.publish(profile='science')
+        self.assertEqual(live_view.status()['profile'], 'Science first')
+        self.publish(profile='balanced')
+        self.assertEqual(live_view.status()['profile'], 'Balanced')
     def test_invalid_or_oversized_frame_is_not_served(self):
         self.publish();(self.root/'latest.png').write_bytes(b'not a png at all');self.assertIsNone(live_view.frame())
         (self.root/'latest.png').write_bytes(b'x'*(2*1024*1024+1));self.assertFalse(live_view.status()['available'])

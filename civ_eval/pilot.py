@@ -36,14 +36,14 @@ def _resolve_package() -> Path:
 
 
 def _safe_send_key(hwnd: int, key: str, mods: Optional[list[str]] = None) -> None:
-    if not winio.BACKGROUND and not winio.is_focused(hwnd):
+    if not winio.BACKGROUND and not winio.ready(hwnd):
         winio.focus(hwnd)
         time.sleep(0.05)
     winio.key(key, mods=mods or ())
 
 
 def _safe_send_click(hwnd: int, x: int, y: int) -> None:
-    if not winio.BACKGROUND and not winio.is_focused(hwnd):
+    if not winio.BACKGROUND and not winio.ready(hwnd):
         winio.focus(hwnd)
         time.sleep(0.05)
     winio.click(hwnd, x, y)
@@ -57,10 +57,16 @@ def run_pilot(
     save_dir: Optional[Path] = None,
     difficulty: str = "chieftain",
     background: bool = True,
+    package_dir: Optional[Path] = None,
+    output_dir: Optional[Path] = None,
+    status_file: Optional[Path] = None,
+    stop_file: Optional[Path] = None,
 ) -> dict:
-    package = _resolve_package()
+    package = package_dir or _resolve_package()
+    output = output_dir or ROOT / "build"
+    output.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    run_dir = ROOT / "build" / f"vision-pilot-{stamp}"
+    run_dir = output / f"vision-pilot-{stamp}"
     game_dir = run_dir / "game"
     shutil.copytree(package / "game", game_dir)
 
@@ -154,14 +160,25 @@ def run_pilot(
         loop_start = time.monotonic()
         active_seconds = 0.0
         last_step_ts = loop_start
+        last_status_ts = 0.0
 
         while active_seconds < max_seconds:
+            if stop_file is not None and stop_file.exists():
+                report["stop_reason"] = "stop_requested"
+                break
             now_ts = time.monotonic()
             active_seconds += min(max(0.0, now_ts - last_step_ts), 60.0)
             last_step_ts = now_ts
             # Capture isolated ground-truth snapshot BEFORE controller mutates the turn
             pre_snap = oracle_gs.snapshot()
             obs, res = controller.step()
+            if status_file is not None and time.monotonic() - last_status_ts >= 3:
+                progress = {"phase": "science-first", "turns": controller.belief.turns_observed,
+                            "year": controller.belief.year}
+                temporary = status_file.with_suffix(".tmp")
+                temporary.write_text(json.dumps(progress), encoding="utf-8")
+                temporary.replace(status_file)
+                last_status_ts = time.monotonic()
             if obs.screen == ScreenKind.ADVISOR_F6 and controller.last_f6_img is not None:
                 try:
                     controller.last_f6_img.save(run_dir / "f6_screen.png")
@@ -448,7 +465,7 @@ def run_pilot(
         except subprocess.TimeoutExpired:
             proc.kill()
 
-    out_path = ROOT / "build" / "vision-pilot-latest.json"
+    out_path = output / "vision-pilot-latest.json"
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
@@ -460,13 +477,31 @@ def main() -> None:
     ap.add_argument("--max-seconds", type=int, default=240)
     ap.add_argument("--save-dir", type=Path, default=None)
     ap.add_argument("--difficulty", default="chieftain")
+    ap.add_argument("--package-dir", type=Path)
+    ap.add_argument("--output-dir", type=Path)
+    ap.add_argument("--status-file", type=Path)
+    ap.add_argument("--stop-file", type=Path)
+    ap.add_argument("--foreground", action="store_true")
+    ap.add_argument("--check", action="store_true", help="Check bundled imports and quiz assets without starting a game")
     args = ap.parse_args()
+    if args.check:
+        import quiz
+        prereqs, pictures = quiz.library()
+        if not prereqs or not pictures:
+            raise RuntimeError("Missing quiz assets")
+        print(json.dumps({"player": "science-first", "quiz_technologies": len(prereqs), "quiz_pictures": len(pictures)}))
+        return
     res = run_pilot(
         turns=args.turns,
         cycles=args.cycles,
         max_seconds=args.max_seconds,
         save_dir=args.save_dir,
         difficulty=args.difficulty,
+        background=not args.foreground,
+        package_dir=args.package_dir,
+        output_dir=args.output_dir,
+        status_file=args.status_file,
+        stop_file=args.stop_file,
     )
     print(json.dumps(res, indent=2))
 

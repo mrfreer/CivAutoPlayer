@@ -24,7 +24,7 @@ def status():
     details=read_json(report) if report.exists() else {}
     running=active()
     return dict(running=running,phase=('stopping' if (BASE/'STOP').exists() else 'running') if running else 'off',
-                started_at=config.get('started_at'),deadline=None,enabled=not (BASE/'STOP').exists(),profile='balanced',details=details)
+                started_at=config.get('started_at'),deadline=None,enabled=not (BASE/'STOP').exists(),profile='science',details=details)
 
 def action(command):
     if command=='status':return status()

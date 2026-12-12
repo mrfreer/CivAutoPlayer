@@ -1,5 +1,9 @@
 # Deployed collector: 167.99.233.125
 
+Current simulation: [science-first, pure-vision Chieftain player](SCIENCE_WORKER.md),
+shown on the homepage and `/watch`. The original worker package and historical
+telemetry remain available separately.
+
 Ubuntu 24.04, one 512 MB / 10 GB Droplet. It hosts the project summary website and one always-on Wine game worker. The desktop is the main detailed-data archive.
 
 The earlier bounded Wine pilot was replaced by `civ-wine-worker.service`. Both the collector and worker are active. Public project information is at `/`; authenticated controls and game summaries remain at `/dashboard`.

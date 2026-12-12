@@ -15,7 +15,7 @@ def status(now=None):
         if value.get('available') is not True or type(stamp) not in (float,int) or not -5<=now-stamp<=20:return result
         frame=folder()/'latest.png'
         if not 8<=frame.stat().st_size<=2*1024*1024 or abs(frame.stat().st_mtime-stamp)>5:return result
-        result.update(available=True,captured_at=stamp,profile='Balanced',message='Server game',
+        result.update(available=True,captured_at=stamp,profile='Science first' if value.get('profile') == 'science' else 'Balanced',message='Server game',
             progress={k:v for k,v in value.get('progress',{}).items() if k in ('phase','turns','year') and type(v) in (str,int,float) and len(str(v))<80})
     except (OSError,ValueError,TypeError,AttributeError,OverflowError):pass
     return result

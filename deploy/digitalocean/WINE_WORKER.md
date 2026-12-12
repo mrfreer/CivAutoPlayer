@@ -1,5 +1,8 @@
 # Remote Wine worker
 
+The current deployment uses the [science-first player](SCIENCE_WORKER.md).
+The Balanced worker described below is retained as the historical rollback path.
+
 The authenticated dashboard has a Droplet worker ON/OFF button. ON starts one
 Balanced bot continuously, automatically starting fresh games after defeat
 or a technical failure. Repeated ON while active leaves it running. OFF
