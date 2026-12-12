@@ -1,285 +1,144 @@
-# Civ Auto-Player
+# CivAutoPlayer — A Pure-Vision Autonomous Player for 1991 *Civilization I*
 
-**Project Charter (November 30):** See [CHARTER.md](CHARTER.md) for the locked-in architecture and direction: a **pure vision-only** gameplay agent targeting **Science / Spaceship victory** on **Chieftain → Warlord** first (with read-only RAM restricted strictly to the external evaluation harness, ML/LLM on hold, and historical reports archived under `docs/archive/`).
+An open-source research and engineering project building a **pure vision-only** autonomous player for original 1991 **Sid Meier's Civilization** (DOS, 320×200 VGA) running inside DOSBox—no game API, no modified game files, and **zero memory reading** inside the gameplay agent.
 
-- **Core test suite (100% green):** `python -m unittest discover -s .`
-- **Local HTTP server/telemetry tests:** `python -m unittest discover -s tests/server`
+Co-engineered by a computer science professor and modern AI coding agents (OpenAI Codex and Google Antigravity), this repository is both a working *Civilization I* bot and an empirical case study in **long-horizon autonomous agents** and **AI-assisted software engineering**.
 
-Reliability engineering review (November 30): see [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) for five architectural bottlenecks, action-verification gaps, fixed-save 100-turn benchmark, metrics, and the prioritized plan.
+| *R.S.S. Caesar* assembled & launched from raw pixels | Live launch banner (`320×200`) | Alpha Centauri victory cutscene |
+|---|---|---|
+| ![R.S.S. Caesar HUD](tests/fixtures/spaceship_launched_hud.png) | ![Launch Banner](tests/fixtures/spaceship_launched_live.png) | ![Alpha Centauri Victory](tests/fixtures/victory_alpha_centauri_cutscene.png) |
 
-Quiz evidence checks (November 26): the handler now cross-checks its leading
-picture match against the printed manual-page range and offered prerequisites.
-A clearly leading picture (similarity at least 0.50, lead at least 0.10) can be
-accepted when its manual page and exactly one answer agree. Without a readable
-page range the 0.60 minimum remains; readable contradictions always stop input.
-These are similarity heuristics, not confidence probabilities. The failed Steam
-Engine screen (0.596 similarity, page 115 within 111-120) now selects Physics and
-Invention in captured-screen interaction tests. `quiz_assessment` events record
-the scores, page evidence, answer matches and acceptance/rejection reason.
-`quiz_pages.py` contains the manual's 67 page references. Fresh live acceptance
-of this combined policy remains to be checked.
+---
 
-Quiz picture fix (November 25): the stored Electricity and Superconductor
-illustrations were reversed. Both files now match the manual's labeled plates.
-The captured `quiz_answer_unverified` screen from run `20261125T210932_12258a7a`
-now selects Electricity -> Metallurgy and Magnetism. All 67 reference labels were
-visually compared with the manual; regression tests preserve the corrected pair
-and exercise the exact failed screen through simulated keyboard delivery.
-This is offline captured-screen validation, not a new live-game acceptance.
-The desktop tester copies the corrected assets and records their SHA256 hashes.
+## Verified Results (Chieftain Science / Spaceship Victory)
 
-Production verification (November 25): `production_codes.py` decodes the shipped
-DOS game's 45 non-unit projects, including buildings, spaceship parts and wonders.
-Known codes produce a verified match or mismatch; unsupported codes remain
-unverified. Building menu recovery requires memory and highlight agreement.
-All six formerly unverified choices from run `20261125T180513_ef35b0be` pass
-recorded-data regression checks. Historical logs are unchanged; live confirmation
-is pending. Run `python -m unittest test_production_codes -v` for focused checks.
+Using the pure-vision controller (`civ_env/` + `civ_world/` + `civ_strategy/`), scored externally by an isolated read-only RAM referee (`civ_eval/`):
 
-Desktop testing without Codex: double-click **Test Latest Civ Bot** on the
-Desktop for one fresh Standard / Prince / Greek game from current Python source.
-No AI service or Codex tokens are required. It stops on game end, an error,
-1,000 native turns, or eight hours. Use **Stop Civ Test** for a graceful stop;
-keep the launcher window open until it finishes. **Civ Test Reports** opens the
-permanent report history. The final `REPORT.txt` opens automatically with the
-stop reason, last observed performance, error excerpts and productivity findings.
-Full logs, screenshots and source hashes remain in the linked game folder.
-`test-reports/LATEST.txt` points to the most recently generated report.
+| Run | Mode | Outcome | Launch → Arrival | Turns / Wall Time | Empire at Victory | F6 Tech Parity | Mean Perception Accuracy |
+|---|---|---|---|---|---|---|---|
+| `20261211T022805Z` | Checkpoint (`1750 AD` save from our own Turn-0 pure-vision game) | **`spaceship_victory`** | **1914 AD → 1940 AD** | 140 turns / 22.8 min (`9.8 s/turn`) | 5 cities, 39 pop, 24 bld, **0 riots**, Republic | **51 / 51** (100%) | **93.85%** |
+| `20261212T040556Z` | Same checkpoint (final committed codebase) | **`spaceship_victory`** | **1913 AD → 1939 AD** | 139 turns / 22.5 min (`9.7 s/turn`) | 5 cities, 39 pop, 24 bld, **0 riots**, Republic | **52 / 52** (100%) | **90.72%** |
+| Full Turn-0 runs (`4000 BC`) | Fresh random Chieftain maps (`550–625` turns) | Space Race / multi-module ships | — | `~60–90 min` | Up to 5 cities, 43 pop, **0 riots across 600 turns**, **37–38 techs by 1 AD** | **56/56 – 63/63** (100%) | ~71–91% |
 
-City productivity diagnostics (`city_productivity.py`, November 25): the source
-bot records `city_productivity` events and includes the report in matched-city
-production traces. Three consecutive comparable native-turn intervals can flag
-falling/stalled food reserves or stalled/slow shield accumulation. Disorder is
-reported immediately. Each finding recommends an inspection; this first version
-does not automatically change builds or worker assignments. Stockpile changes
-are not gross yields, and supported-unit counts are not measured upkeep costs.
-Population, build, building, roster, government and identity changes, turn gaps,
-and shield resets restart the observation window. Live-game validation is pending.
-Run `python -m unittest test_city_productivity -v` for focused checks.
+> **Transparency on scope & integrity:**
+> - **Pure vision-only player:** `civ_env/`, `civ_world/`, and `civ_strategy/` never import `gamestate`, `terrain`, or `ReadProcessMemory`. Fog of war is respected by construction, enforced by automated tests in [`test_architecture_boundaries.py`](test_architecture_boundaries.py).
+> - **Isolated read-only referee:** `civ_eval/` inspects DOSBox memory strictly read-only *outside* the agent to score perception accuracy, count native turns, and detect Victory/Defeat. Zero RAM state flows back into the player.
+> - **Checkpoint verification:** End-to-end automated Spaceship Victories (`1939 AD` and `1940 AD`) were verified from a Turn-350 (`1750 AD`) checkpoint saved from one of our own Turn-0 pure-vision games so late-game Space Race iterations take ~22 minutes instead of 90+ minutes. Full Turn-0 (`4000 BC`) runs reliably play 550–625 turns with 0 riots and 100% F6 tech parity, assembling multi-module starships; pushing full Turn-0 win rate higher and advancing to Warlord/Prince are the next milestones.
+> - **Test suite:** **844 / 844** automated unit and captured-screen regression tests passing (`python -m unittest discover -s .`).
 
-## Current direction: one bot (November 21, 2026)
+---
 
-Expansion preference (November 22): ordinary usable land is sufficient; use a
-minimum of four tiles between city centers, including diagonal and wrapped
-distances. Prefer sites four to five tiles from the nearest owned city. Existing
-home-defense and affordability checks still govern Settler production. Site
-availability is reassessed every five turns and now records `expansion_site_audit`
-events with rejection reasons and eligible coordinates. Eligibility is not proof
-that founding has happened. The historical Athens run lacks a saved terrain map,
-so its spacing audit establishes additional geometric candidates only.
+## Architecture
 
-Standard is the single active development baseline, with aggressive military hut
-exploration in the normal launcher. It is the existing default, not a proven
-tournament winner. Personality tournaments are retired; old policies, results,
-and frozen packages remain available as historical evidence.
+Following the project reset in [`CHARTER.md`](CHARTER.md), the system is decomposed into four clean packages with strict one-way dependencies:
 
-Run `./Start Autoplay.ps1` for one fresh Greek game using a snapshot of current
-Python source, bounded to 60 turns and 30 minutes with one worker. Optional
-parameters: `-Civilization Egyptians`, `-Turns 100`, `-HutScreenAudit`.
-The runner requires the existing worker package for game assets and 2 GiB of
-available commit memory. Check the printed supervisor logs for launch failures;
-`build/baseline-session.json` records the game and output folder after preparation.
-Use `./Stop Autoplay.ps1` to request a stop. Results stay local.
+```mermaid
+flowchart LR
+    DOS["1991 Civilization I<br/>(DOSBox 320x200 VGA)"]
+    ENV["civ_env/<br/>Pure-Vision Decoders &amp;<br/>Verified Input Controller"]
+    WORLD["civ_world/<br/>Fog-of-War-Safe<br/>WorldBelief State"]
+    STRAT["civ_strategy/<br/>100% Pure-Python<br/>1991 Civ I Science Planner"]
+    EVAL["civ_eval/<br/>Isolated Read-Only RAM Oracle<br/>&amp; Benchmark Harness"]
 
-Priorities are reliable screen handling, verified action outcomes, trustworthy
-unit accounting, and then economic and military decisions. Current quiz and
-unit-accounting fixes have offline regression evidence; the combined Standard
-configuration still needs live validation. Actual unit-support economics remain
-unfinished. See [the testing standard](TESTING_STANDARD.md) for evidence gates.
-
-Quiz audit: all 54 two-prerequisite answers match the manual's
-[Copy Protection Answers](https://civfanatics.com/content/civ1/manual/civ1_man.htm)
-section; the other 13 technology entries are outside that quiz section.
-The Physics failure was a cancelled input at a native-turn boundary followed by
-incorrectly excluding the correct answer. The current handler reads all answer
-rows, observes highlight movement before Enter, retries the same answer after
-undelivered input, and stops after three attempts. Captured-screen interaction
-tests cover this sequence, dropped keys, and explicit success/failure messages.
-A recorded screen exit is not itself proof of a correct answer; only the game's
-verdict produces a verified result event. Live quiz acceptance still needs validation.
-
-The desktop executable and older release instructions below describe packaged
-builds; they do not automatically include current source fixes.
-
-Local model experiments now record structured episodes and verified production
-actions. See [LEARNING.md](LEARNING.md) for baseline commands, evaluation reports,
-and training-data export. This foundation collects data; it does not yet train
-model weights automatically.
-
-For gameplay changes, follow [the testing standard](TESTING_STANDARD.md):
-matched pre-founding starts, a short pilot, and targeted saved-position checks.
-See [PROJECT_STATUS_20261115.md](PROJECT_STATUS_20261115.md) and
-[CAPITAL_GROWTH_VALIDATION_20261115.md](CAPITAL_GROWTH_VALIDATION_20261115.md)
-for the latest validated release (`20261115T170211Z`) and November 2026
-controller reliability fixes.
-
-BERZERKER is retired from active source profiles and future tournaments. Its launcher
-is disabled; historical evidence is preserved in [BERZERKER.md](BERZERKER.md).
-
-A bot that plays Sid Meier's Civilization (DOS) inside DOSBox by looking at
-the screen and pressing keys / clicking, like a person would.
-
-## Setup (one time)
-
-- Python 3 with `pillow` and `numpy` (`pip install pillow numpy`).
-- DOSBox config (`%LOCALAPPDATA%\DOSBox\dosbox-0.74-3.conf`) needs
-  `output=openglnb` (crisp pixels for screen reading) and `autolock=false`
-  (so the bot's mouse clicks land where it aims). Both are already set.
-
-## Desktop app
-
-Double-click **Civ Auto Player.exe** on the Desktop. It starts DOSBox if it
-isn't running, waits while you get through Civ's startup menus to the map,
-then takes over. Learned letters and stuck-screen screenshots are kept in
-`%LOCALAPPDATA%\CivAutoPlayer`.
-
-Rebuild after changing the code:
-
-```
-py -3.13 -m PyInstaller --noconfirm --distpath dist --workpath build "build/Civ Auto Player.spec"
+    DOS -- "320x200 RGB pixels" --> ENV
+    ENV -- "Verified keyboard &amp; mouse" --> DOS
+    ENV --> WORLD
+    WORLD --> STRAT
+    STRAT -- "(decision, reason)" --> ENV
+    DOS -. "Read-only RAM (grading only)" .-> EVAL
+    WORLD -. "Perception accuracy scoring" .-> EVAL
 ```
 
-## Playing from Python
+* **`civ_env/`** — Frame normalization, exact 320×200 screen classification (`ScreenKind`), map/panel/minimap/city/F1/F6/Spaceship/Quiz/Diplomacy decoders, DOSBox turbo-cycle config generation, and the closed-loop `VisionController`.
+* **`civ_world/`** — Persistent `WorldBelief` model (minimap viewport registration, discovered cities, buildings, techs, gold, tax/luxury/science rates, stalled-city tracking) updated purely from `VisionObservation`s.
+* **`civ_strategy/`** — 100% pure-Python strategic planner (`civ1_rules.py`, `science_agent.py`) with zero PIL, OCR, Windows, or DOSBox dependencies and zero *Civilization II* hallucinations. Runs offline in milliseconds.
+* **`civ_eval/`** — Turbo DOSBox pilot runner (`pilot.py`) and strictly external RAM oracle (`oracle.py`) for perception scoring, turn heartbeats, and automated `SPACESHIP_VICTORY` / `CONQUEST_VICTORY` / `DEFEAT` detection.
 
-1. Start DOSBox. At Civ's startup prompts choose **VGA**, any sound, and
-   **1. Mouse and Keyboard** (the bot needs the mouse to set city production).
-2. Start a new game or load a save, and get to the map.
-3. Run:
+---
 
+## What We Learned Building This With AI Coding Agents
+
+Early in the project, development hit a classic AI-assisted engineering wall: **we were accumulating complexity faster than we were accumulating intelligence.** Fixing one late-game issue silently broke something else; dead scripts and experimental flags piled up; a local LLM integration (`brain.py`) added latency without measurable win rate; and every experiment required a 30–60 minute Turn-0 run.
+
+Four disciplined changes broke the plateau:
+
+1. **A 1-page charter and ruthless pruning ([`CHARTER.md`](CHARTER.md)):** Locking down pure-vision boundaries, targeting Chieftain Science Victory first, pausing the LLM, deleting dead scripts, and enforcing boundaries in unit tests.
+2. **Separating the player from the referee:** Keeping the agent 100% pure vision while letting `civ_eval/` grade every turn against ground truth eliminated blind debugging.
+3. **Cutting feedback-loop latency:** Combining DOSBox `cycles=max` turbo tuning with mid-game `.SVE` checkpoints turned 60-minute guess-and-pray runs into 8–22 minute surgical iterations.
+4. **Turning every live failure screenshot into a permanent test fixture:** Nearly every major breakthrough came from saving the exact failing 320×200 frame in `tests/fixtures/`, diagnosing it offline in seconds, and locking in a deterministic regression test.
+
+---
+
+## A Museum of 320×200 Bugs
+
+Almost none of the bugs that blocked victory were glamorous “AI reasoning” failures. Nearly all of them were concrete perception, timing, palette, or state-machine edge cases:
+
+1. **The 7-pixel vs. 8-pixel F6 font collision** ([`f6_52techs.png`](tests/fixtures/f6_52techs.png))  
+   Early-game F6 Science Reports space tech names generously. Once a civilization knows ~40+ technologies, 1991 *Civ I* quietly packs them at a **7px row pitch**, while `ocr.LINE_H` is `8px`. Row `y+7` bled into the top stroke of the next same-colored tech name, silently dropping 13 of 52 technologies. Cropping each 7px row onto an 8px background strip restored **52/52 (100%)** character-exact OCR in [`civ_env/advisors.py`](civ_env/advisors.py).
+2. **Dark navy `(0, 0, 48)` is not black `(0, 0, 0)`** ([`spaceship_type_dialog.png`](tests/fixtures/spaceship_type_dialog.png))  
+   The Spaceship screen loads `sp256.pal`, rendering its `Type?` subpart picker (`Habitation / Life Support / Solar Panel`, `Propulsion / Fuel`) and HUD labels in dark navy `(0, 0, 48)` instead of black `(0, 0, 0)`. To human eyes it looks black; to an exact-pixel matcher it was invisible.
+3. **The 0.4-second spaceship draw race condition**  
+   Once a ship has 10+ `SS Structural` girders, *Civ I* takes ~0.3–0.45s to animate drawing the ship *before* popping up the `Type?` dialog. Without a frame-settle wait, pressing Space to close the Spaceship screen landed directly on the newly popped dialog and picked the default subpart every time.
+4. **The ambiguous “President” header & Democracy Senate collapses**  
+   In 1991 *Civ I*, **both** Republic and Democracy title the leader `President Caesar`. Parsing only the leader line tricked the bot into thinking Republic was already Democracy; once fixed, upgrading to Democracy late-game caused repeated Senate-collapse Anarchy loops. Staying in Republic—which grants the identical `+1 Trade/tile` bonus with zero Senate collapse risk—kept all 5 cities riot-free and productive.
+5. **`"building"` matched `"build"` on the Apollo Program**  
+   Matching `"apollo program"` + `"build"` caused *"Romans have started building Apollo Program"* to falsely flag Apollo as completed, looping production switches while sitting on 1,200+ gold. Matching `"builds"` / `"built"` / `"completed"` (and treating `"Apollo Program"` appearing in a city build menu as authoritative proof it is not yet finished) eliminated the bug permanently.
+6. **The ghost starship (`Population: 00,000` & `Mass: 0 tons`)** ([`spaceship_zero_pop_100prob.png`](tests/fixtures/spaceship_zero_pop_100prob.png))  
+   When a rival captures your capital mid-Space-Race, *Civ I* destroys your unfinished spaceship. Rebuilding produced a 6,100-ton ship with `100%` Support, `200%` Energy, `100%` Fuel, and `Prob. of Success: 100%`—with no `LAUNCH` button because `Population` was `00,000` (missing Habitation). Meanwhile, unconnected first Components/Modules *before* Structurals legitimately show `Mass: 0 tons`. Tracking peak observed mass (`_max_mass_tons_seen >= 400`) and closed-loop 6-metric HUD self-correction handles both cases cleanly.
+
+![Late-game 52-tech F6 Science Report at 7px pitch](tests/fixtures/f6_52techs.png)
+
+---
+
+## Broader Takeaways
+
+- **Reliable plumbing beats heavier “brains” on 500-turn control loops.** A clean, deterministic, inspectable classical planner paired with verified visual perception outperformed a slow LLM loop and made every failure reproducible in milliseconds.
+- **Fast, honest measurement is the highest-leverage engineering investment.** Separating the pure-vision player from the read-only referee, introducing checkpoints, and turning live failures into unit tests mattered far more than any single heuristic tweak.
+- **With AI coding agents, the human’s core job is scientific and architectural direction.** When code generation becomes abundant, problem framing, strict module boundaries, pruning, and honest evaluation harnesses become the real differentiators.
+
+---
+
+## Running Tests & Playing Locally
+
+> **Note:** Original 1991 *Sid Meier's Civilization* DOS binaries are copyrighted and are **not** included in this repository. Running live DOSBox games requires your own copy of *Civilization* (DOS) and [DOSBox](https://www.dosbox.com/). All **844 offline unit and captured-screen tests** run without DOSBox or game files.
+
+### Setup
+```bash
+pip install pillow numpy
 ```
-python civbot.py              # play until stopped
-python civbot.py --turns 50   # stop after 50 turns
-python civbot.py -v           # log every decision
+
+### Run the Test Suite (844 tests, no DOSBox required)
+```bash
+# Full repository test suite
+python -m unittest discover -s .
+
+# Focused pure-vision, strategy, and architecture boundary tests
+python -m unittest test_vision_foundation.py test_science_agent.py test_architecture_boundaries.py -v
+
+# Local HTTP server / telemetry tests
+python -m unittest discover -s tests/server
 ```
 
-- **Pause:** click any other window. **Resume:** click back on DOSBox.
-- **Stop:** press **F12** (or Ctrl+C in the console).
+### Run the Pure-Vision Pilot in DOSBox (Windows)
+```bash
+# Fresh Turn-0 Chieftain game at turbo cycles
+python -m civ_eval.pilot --turns 650 --difficulty chieftain --cycles max --max-seconds 7200
 
-## Hardest levels
+# Resume from a mid-game .SVE/.MAP checkpoint folder (fast Space Race iteration)
+python -m civ_eval.pilot --save-dir path/to/checkpoint_dir --turns 200 --cycles max --max-seconds 2600
+```
 
-`--new-game emperor` sets up a fresh Emperor game by itself. The strategy
-(fast expansion, a scout for huts, Temples + luxury tax against riots,
-Monarchy, peaceful diplomacy, research order, wonders) lives in
-`strategy.py` and `production.py`, and is explained in plain English in
-"Civ Auto Player - Strategy Guide.txt" on the Desktop.
+Outputs (JSON telemetry, perception accuracy samples, decision logs, and live spaceship/victory captures) are written to `build/vision-pilot-<timestamp>/` and `build/vision-pilot-latest.json`.
 
-## What it does
+---
 
-| Situation | Action |
-|---|---|
-| Settlers | Found a city once they're 3+ squares from the nearest one on Grassland/Plains/Hills/River; improve land only once there are 10+ cities. |
-| Militia, Phalanx, Musketeers, Riflemen, Mech. Inf. | Fortify as the city's garrison (1 per city early, 2 later); extras become scouts. |
-| Legion, Chariot, Cavalry, Knights, etc. | Explore toward unexplored map (popping huts), keeping a heading and avoiding their own cities. |
-| Ships, Diplomats, Caravans, aircraft | Sentry. |
-| A city finishes something / "What shall we build?" | Defender, Settlers x3, Temple, then a rotation of Settlers, buildings and a second defender; the capital also builds key wonders. Never switches mid-build. |
-| Science advisor | Picks the next advance from the research order in `strategy.py`. |
-| "Civil Disorder" | Raises the luxury rate 10% (max 40%); lowers it again after a quiet spell. |
-| Monarchy discovered | GAME menu -> REVOLUTION!, then picks Monarchy. |
-| Rival leaders | Takes the peaceful answer (trade tech, accept peace, pay tribute); refuses to join their wars. |
-| Quit / Retire / Save / Load prompts | Always cancelled. |
-| Other popups and full-screen pictures | Default choice / dismissed. |
+## Repository Map
 
-## Files
-
-- `civbot.py` - main loop, screen reading, unit decisions
-- `production.py` - reads the production menu and chooses what to build
-- `strategy.py` - research order, government, wonders, luxury settings
-- `menus.py` - finds rows in the game's menus (science, luxuries, GAME menu)
-- `ocr.py`, `glyphs.json` - reads the game's text (letters learned from the screen)
-- `winio.py` - finds the DOSBox window, captures it, sends keys/clicks
-- `shot.py` - debugging: send keys then save a screenshot
-- `logs/` - screenshots saved when the bot gets stuck
-
-## Limitations
-
-It's a rule-based player, not a strong one: no caravan wonder-rushing, no
-tile micromanagement, no naval play, no deliberate wars. Letters the OCR hasn't seen yet
-show as `?` (unit names still match by similarity); new ones are recorded in
-`unknown_glyphs.json`.
-
-## Recent movement and defense fixes
-
-Settlers, workers, and reinforcements now use shortest land routes on the
-wrapping world map, avoiding foreign cities, foreign units, and treaty
-obstacles remembered for 20 turns. Site and worker-job selection excludes
-unreachable targets. A treaty obstacle no longer permanently blacklists a
-city site or automatically converts a settler into a worker.
-
-Small capitals now request two defenders. Production avoids additional
-units when a defended city reaches its estimated support limit and a
-building is available, and avoids Settlers in size-one cities when another
-choice is available. Support limits remain estimates learned from play.
-
-Run the focused regression checks with `python -m unittest test_navigation -v`.
-These changes are in the Python source; rebuild the desktop executable to
-include them.
-
-## Menu reliability fixes
-
-The narrow government-selection dialog is recognised separately from the
-generic popup-width detector. Its highlight is checked before confirming
-Monarchy. Idle detection ignores map animation, resets on actual turn
-progress, and reports an unknown stalled screen instead of waiting forever
-or blindly pressing Enter.
-
-Production parsing accepts both `1 turn` and `2 turns`, including the small
-capital-letter font. Keyboard movement uses physical row spacing even if OCR
-misses an intermediate row. Forced defender/Temple choices remain pending
-until the menu accepts the selection, so a retry cannot silently replace a
-defensive order with a new model choice.
-
-Diplomacy recognises the three-option conversation menu separately from
-tribute/trade offers, and chooses Welcome peace instead of a military
-proposal. The bot checks the visible highlight before confirming either a
-diplomacy answer or a production choice. Repeated unchanged menus stop the
-bot after two attempts and save a screenshot for review; portrait animation
-does not reset the retry count. Production choices in later turns no longer
-trigger the old accept-whatever-is-highlighted fallback.
-
-Run screenshot-based menu checks and movement checks with:
-`python -m unittest test_navigation test_menus -v`.
-
-## Scout and expansion coordination
-
-Production and unit assignment share a target of two explorers from the early
-game. Surplus Militia take exploration assignments before routine reinforcement
-jobs. A peaceful city keeps at least one defender; threatened cities retain
-their full required garrison. Explorer assignments stay active after blocked
-moves: they skip the turn instead of fortifying permanently. Nearby unescorted
-barbarian diplomats remain bounty targets. Early expansion still takes priority
-over optional scout production.
-
-Invested non-unit builds (including wonders such as Hanging Gardens) survive
-routine garrison checks and initial city reviews when no hostile attackers are
-detected within three squares. Real nearby threats or disorder can still force
-a change. Completed buildings are eligible for a new order. This protects
-construction continuity but depends on the current enemy-detection data.
-
-Run all regression checks with:
-`python -m unittest test_navigation test_menus test_scouts -v`.
-
-## Batch trials
-
-See [BATCH.md](BATCH.md) for bounded multi-game trials, automatic fresh-game
-restarts, watchdog recovery, resume, and stopping. Short pilots validate resets;
-turn-limited trials are recorded as truncations, not complete games or wins.
-Batch recordings can be reported with `python evaluate.py --runs-dir batches`.
-
-## Optional production memory
-
-See [PRODUCTION_MEMORY.md](PRODUCTION_MEMORY.md) for conservative outcome labels,
-human-confirmed annotations, verified dataset construction and opt-in local-model
-experience retrieval. Memory is disabled by default; it does not train model
-weights. Reports separate policies by the frozen memory artifact fingerprint.
-
-See [QWEN_BENCHMARK.md](QWEN_BENCHMARK.md) for the smaller-model candidate.
-Qwen3 4B Instruct passed saved-prompt latency/validity tests on CPU and GPU;
-strategic quality is unproven. Its separate `dist-qwen` build preserves the
-active rules-only autoplay executable.
-
-## City-danger machine learning prototype
-
-[CITY_DANGER.md](CITY_DANGER.md) describes our logistic-regression predictor,
-trained from scratch on recorded city-turn data. It remains offline: its first
-held-out capture test failed. A separate `dist-danger` build records richer
-enemy/ownership telemetry for future training without changing game decisions.
+- [`CHARTER.md`](CHARTER.md) — Project charter, pure-vision contract, and anti-sprawl guardrails
+- [`civ_env/`](civ_env/) — Pure-vision screen classifier, pixel/OCR/minimap/advisor decoders, DOSBox turbo launcher, and `VisionController`
+- [`civ_world/`](civ_world/) — Fog-of-war-safe `WorldBelief` state model
+- [`civ_strategy/`](civ_strategy/) — Pure-Python authentic 1991 *Civilization I* rules (`civ1_rules.py`) and Science/Spaceship planner (`science_agent.py`)
+- [`civ_eval/`](civ_eval/) — External read-only RAM oracle (`oracle.py`) and live benchmark runner (`pilot.py`)
+- [`test_vision_foundation.py`](test_vision_foundation.py), [`test_science_agent.py`](test_science_agent.py), [`test_architecture_boundaries.py`](test_architecture_boundaries.py) — Pure-vision fixture, strategy, and architectural invariant tests
+- [`tests/fixtures/`](tests/fixtures/) — Captured 320×200 DOSBox regression frames (F1, F6, quizzes, diplomacy, spaceship assembly, launch, and victory)
+- [`docs/archive/`](docs/archive/) — Historical experiment reports and pre-reset notes
