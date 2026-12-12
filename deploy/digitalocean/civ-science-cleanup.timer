@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly science demo storage cleanup
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
+Unit=civ-science-cleanup.service
+
+[Install]
+WantedBy=timers.target

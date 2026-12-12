@@ -31,6 +31,26 @@ all game records intact. The December 12 recovery reclaimed 231 MiB with
 `apt-get clean` after unattended upgrades refilled the cache. The first corrected
 science run had reached turn 196 before later maintenance interrupted it.
 
+## Automatic duplicate cleanup
+
+`science_cleanup.py` runs hourly via `civ-science-cleanup.timer` as the unprivileged
+`civwine` account. A manual invocation is a dry run unless `--apply` is supplied.
+It compares old runs' copied game files against the canonical package using SHA-256
+and removes only identical duplicates. The active run, two newest attempts, and
+attempts less than an hour old are protected. Unknown active-run state fails closed;
+symlinked directories and files are not followed.
+
+Saved games (`.SVE`), maps (`.MAP`), mutable `.DTA` files, modified/unique files,
+results, screenshots and logs are retained. To replay an old save, copy the canonical
+game assets into a new directory and overlay the retained save/map files. Old attempt
+directories are evidence, not standalone game installations after cleanup.
+
+This removes most of the approximately 2.4 MiB allocated per new attempt. Retained
+evidence still grows slowly; the 192 MiB start guard and 64 MiB running-game stop
+remain the final safeguards. The live image is overwritten rather than archived.
+Inspect cleanup with `systemctl list-timers civ-science-cleanup.timer` and
+`journalctl -u civ-science-cleanup.service`. No game restart is needed to install it.
+
 Progress and results go to `/var/lib/civwine/science-sessions`. `report.json` retains
 the existing bounded live-view status contract. Detailed results are not uploaded
 as legacy telemetry or relabeled as historical Balanced games. The homepage says

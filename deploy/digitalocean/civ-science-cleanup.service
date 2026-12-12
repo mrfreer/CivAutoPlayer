@@ -1,0 +1,16 @@
+[Unit]
+Description=Remove verified duplicate assets from old science demo attempts
+
+[Service]
+Type=oneshot
+User=civwine
+Group=civwine
+ExecStart=/usr/bin/python3 /opt/civ-wine/science_cleanup.py --apply
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/civwine/science-sessions
+MemoryMax=48M
+CPUQuota=15%
+Nice=15
