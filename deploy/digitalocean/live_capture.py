@@ -67,7 +67,7 @@ def main():
             frame=capture();atomic(args.output/'latest.png',frame)
             status=dict(available=True,captured_at=time.time(),refresh_seconds=3,profile='science',progress=public_progress())
         except Exception:
-            status=dict(available=False,checked_at=time.time(),refresh_seconds=3,message='Waiting for the server game window.')
+            status=dict(available=False,checked_at=time.time(),refresh_seconds=3,message='Waiting for the server game window.',progress=public_progress())
         atomic(args.output/'status.json',json.dumps(status).encode())
         if args.once:
             print(json.dumps(status));return

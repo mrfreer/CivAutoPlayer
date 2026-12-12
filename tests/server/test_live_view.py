@@ -39,6 +39,16 @@ class LiveViewTests(unittest.TestCase):
         self.assertEqual(live_view.status()['profile'], 'Science first')
         self.publish(profile='balanced')
         self.assertEqual(live_view.status()['profile'], 'Balanced')
+    def test_offline_disk_pause_is_explained_without_exposing_private_details(self):
+        self.publish(available=False,checked_at=time.time(),
+                     progress={'phase':'paused: low disk space','output':'/private/path'},message='secret')
+        status=live_view.status()
+        self.assertFalse(status['available'])
+        self.assertIn('low on disk space',status['message'])
+        self.assertNotIn('secret',json.dumps(status))
+        self.assertNotIn('/private/path',json.dumps(status))
+        self.publish(available=False,checked_at=time.time()-60,progress={'phase':'paused: low disk space'})
+        self.assertNotIn('low on disk space',live_view.status()['message'])
     def test_invalid_or_oversized_frame_is_not_served(self):
         self.publish();(self.root/'latest.png').write_bytes(b'not a png at all');self.assertIsNone(live_view.frame())
         (self.root/'latest.png').write_bytes(b'x'*(2*1024*1024+1));self.assertFalse(live_view.status()['available'])

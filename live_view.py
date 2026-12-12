@@ -11,6 +11,12 @@ def status(now=None):
         path=folder()/'status.json'
         if path.stat().st_size>8192:return result
         value=json.loads(path.read_text())
+        if value.get('available') is False:
+            checked=value.get('checked_at')
+            if (type(checked) in (int,float) and -5<=now-checked<=20
+                    and value.get('progress',{}).get('phase') == 'paused: low disk space'):
+                result['message']='The simulation is paused because the server is low on disk space.'
+            return result
         stamp=value.get('captured_at')
         if value.get('available') is not True or type(stamp) not in (float,int) or not -5<=now-stamp<=20:return result
         frame=folder()/'latest.png'

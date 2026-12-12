@@ -56,7 +56,8 @@ def main():
             progress = {'phase': 'starting science-first game'}
             while process.poll() is None:
                 now = time.monotonic()
-                if stopping or (BASE / 'STOP').exists() or now - started > 43200:
+                if (stopping or (BASE / 'STOP').exists() or now - started > 43200
+                        or shutil.disk_usage(BASE).free < 64 * 1024 * 1024):
                     stop_file.touch(exist_ok=True)
                     stop_since = stop_since or now
                     if now - stop_since > 75:

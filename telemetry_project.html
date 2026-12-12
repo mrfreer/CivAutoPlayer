@@ -32,7 +32,7 @@ function waiting(message){state.textContent='WAITING';state.className='live-badg
 async function poll(){
  clearTimeout(timer);if(paused||document.hidden)return;const token=++generation;
  try{const response=await fetch('/api/v1/live',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error();const data=await response.json();if(token!==generation||paused||document.hidden)return;
-  if(!data.available){waiting('The bot may be between games or offline. Retrying automatically.');return}
+  if(!data.available){waiting(data.message || 'The bot may be between games or offline. Retrying automatically.');return}
   const captured=Number(data.captured_at)*1000;if(!Number.isFinite(captured)||Date.now()-captured>20000){waiting('The picture is stale. Waiting for a fresh frame.');return}
   img.onload=()=>{if(token!==generation||paused||document.hidden)return;img.hidden=false;empty.hidden=true;state.textContent='LIVE · 3 SECOND SNAPSHOTS';state.className='live-badge live';fresh.textContent='Captured '+new Date(captured).toLocaleTimeString();document.getElementById('turn').textContent=data.progress?.turns??'—';document.getElementById('year').textContent=data.progress?.year??'—'};
   img.onerror=()=>{if(token===generation&&!paused)waiting('The next game picture is on its way. Retrying…')};img.src='/api/v1/live/frame?t='+encodeURIComponent(data.captured_at);

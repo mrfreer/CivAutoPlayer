@@ -22,6 +22,14 @@ Each attempt starts a fresh Roman Chieftain game with the science-first player,
 waits 30 seconds after completion/failure, and pauses new attempts below 192 MiB
 free disk. It honors STOP and SIGTERM, with forced Wine cleanup after 75 seconds
 if graceful shutdown fails. The onedir build avoids repeated extraction caches.
+During a game, free space below 64 MiB also requests a graceful stop. The viewer
+explains low-disk pauses instead of showing an unexplained missing picture.
+
+Install `99civ-cache-clean` in `/etc/apt/apt.conf.d/` to remove downloaded `.deb`
+installer caches after package installation; this leaves installed packages and
+all game records intact. The December 12 recovery reclaimed 231 MiB with
+`apt-get clean` after unattended upgrades refilled the cache. The first corrected
+science run had reached turn 196 before later maintenance interrupted it.
 
 Progress and results go to `/var/lib/civwine/science-sessions`. `report.json` retains
 the existing bounded live-view status contract. Detailed results are not uploaded
