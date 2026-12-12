@@ -1,5 +1,7 @@
 # CivAutoPlayer — A Pure-Vision Autonomous Player for 1991 *Civilization I*
 
+> **Watch the bot play live:** [https://civ.freerschool.com](https://civ.freerschool.com) *(live 3-second snapshots served via Cloudflare Pages + R2)*
+
 An open-source research and engineering project building a **pure vision-only** autonomous player for original 1991 **Sid Meier's Civilization** (DOS, 320×200 VGA) running inside DOSBox—no game API, no modified game files, and **zero memory reading** inside the gameplay agent.
 
 Co-engineered by a computer science professor and modern AI coding agents (OpenAI Codex and Google Antigravity), this repository is both a working *Civilization I* bot and an empirical case study in **long-horizon autonomous agents** and **AI-assisted software engineering**.

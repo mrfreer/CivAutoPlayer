@@ -1,0 +1,7 @@
+name = "civautoplayer"
+compatibility_date = "2026-12-12"
+pages_build_output_dir = "public"
+
+[[r2_buckets]]
+binding = "CIV_LIVE"
+bucket_name = "civ-live"

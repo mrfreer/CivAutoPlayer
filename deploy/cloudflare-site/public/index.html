@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CivAutoPlayer — Pure-Vision AI for 1991 Civilization I</title>
+  <meta name="description" content="A pure-vision autonomous player for original 1991 Sid Meier's Civilization running in DOSBox—zero memory peeking, 844 unit tests, and verified Spaceship Victories.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e161d;
+      --panel: #16232e;
+      --panel-2: #111b24;
+      --border: #2c4050;
+      --text: #e8f0f6;
+      --muted: #a9bfce;
+      --accent: #83d5bd;
+      --accent-hover: #a5ebd6;
+      --warn: #f2c97d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 17px/1.68 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    main { max-width: 1020px; margin: auto; padding: 28px 22px 84px; }
+    nav {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 18px; flex-wrap: wrap; padding-bottom: 18px;
+      border-bottom: 1px solid var(--border); font-size: 15px;
+    }
+    .nav-links { display: flex; gap: 20px; flex-wrap: wrap; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { padding: 36px 0 24px; }
+    .eyebrow {
+      color: var(--accent); text-transform: uppercase;
+      font-size: 12px; font-weight: 700; letter-spacing: .14em;
+    }
+    h1 {
+      font-size: clamp(32px, 5.4vw, 52px); line-height: 1.09;
+      letter-spacing: -.035em; margin: 12px 0 16px; max-width: 860px;
+    }
+    h2 { margin: 48px 0 14px; font-size: 26px; letter-spacing: -.02em; }
+    h3 { margin: 0 0 8px; font-size: 18px; color: var(--text); }
+    p, li { color: var(--muted); }
+    strong { color: var(--text); }
+    .lead { font-size: 19px; max-width: 780px; color: #c7d8e4; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+    .btn {
+      display: inline-block; font: inherit; font-size: 14px; font-weight: 600;
+      border-radius: 8px; padding: 9px 16px; cursor: pointer; text-decoration: none;
+      border: 1px solid #456273; background: #203744; color: var(--text);
+    }
+    .btn:hover { background: #2c4a5b; text-decoration: none; }
+    .btn-primary {
+      background: var(--accent); color: #0b141a; border-color: var(--accent); font-weight: 700;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    /* Live viewer */
+    .viewer {
+      margin-top: 24px; border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; background: #070c10;
+    }
+    .live-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 14px; padding: 14px 18px; background: var(--panel); flex-wrap: wrap;
+    }
+    .live-badge { font-size: 13px; letter-spacing: .09em; color: var(--muted); }
+    .live-badge.live { color: var(--accent); }
+    #freshness { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .screen {
+      display: grid; place-items: center; aspect-ratio: 8 / 5; background: #05080b;
+    }
+    .screen img {
+      display: block; width: 100%; height: 100%;
+      object-fit: contain; image-rendering: pixelated;
+    }
+    .screen img[hidden] { display: none; }
+    .placeholder { padding: 32px; text-align: center; color: var(--muted); max-width: 540px; }
+    .live-meta {
+      display: flex; gap: 28px; flex-wrap: wrap; padding: 14px 18px;
+      border-top: 1px solid var(--border); background: var(--panel-2);
+    }
+    .live-meta span {
+      display: block; font-size: 11px; text-transform: uppercase;
+      letter-spacing: .09em; color: #8fa6b7;
+    }
+    .live-meta strong { font-size: 18px; }
+    .caption { font-size: 14px; color: #8fa6b7; margin: 10px 0 0; }
+
+    /* Gallery & cards */
+    .gallery {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px; margin-top: 18px;
+    }
+    figure {
+      margin: 0; border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; background: var(--panel);
+    }
+    figure img {
+      display: block; width: 100%; aspect-ratio: 8 / 5;
+      object-fit: contain; background: #05080b; image-rendering: pixelated;
+    }
+    figcaption { padding: 12px 14px; font-size: 14px; color: var(--muted); }
+
+    .cards {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px; margin-top: 16px;
+    }
+    .card {
+      padding: 20px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--panel);
+    }
+    .card p { margin: 0; font-size: 15px; }
+
+    .bugs {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px; margin-top: 16px;
+    }
+    .bug {
+      padding: 20px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--panel-2);
+    }
+    .bug-num { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; }
+
+    .table-wrap { overflow-x: auto; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--accent); font-weight: 600; }
+
+    .callout {
+      margin-top: 22px; padding: 18px 20px; border-left: 4px solid var(--accent);
+      background: var(--panel); border-radius: 0 10px 10px 0; font-size: 15px;
+    }
+    footer {
+      margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border);
+      font-size: 14px; color: #8fa6b7; display: flex; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <nav>
+    <strong>civ.freerschool.com</strong>
+    <div class="nav-links">
+      <a href="#live">Live Feed</a>
+      <a href="#results">Verified Wins</a>
+      <a href="#bugs">320×200 Bugs</a>
+      <a href="#lessons">Lessons Learned</a>
+      <a href="https://github.com/mrfreer/CivAutoPlayer" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="eyebrow">1991 Sid Meier's Civilization · Pure Vision Autonomous Agent</div>
+    <h1>Teaching an AI to win 1991 <em>Civilization I</em> from raw pixels.</h1>
+    <p class="lead">
+      No game API. No modified binaries. <strong>Zero memory reading</strong> inside the player.
+      This autonomous bot plays original 1991 DOS <em>Civilization</em> inside DOSBox by looking
+      at the 320×200 screen, reading menus, clicking buttons, and launching a starship to Alpha Centauri.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/mrfreer/CivAutoPlayer" target="_blank" rel="noopener">View Source on GitHub (844 Tests)</a>
+      <a class="btn" href="#bugs">Jump to the 320×200 Bugs</a>
+    </div>
+  </header>
+
+  <section id="live" class="viewer" aria-label="Live server game">
+    <div class="live-bar">
+      <div>
+        <strong id="state" class="live-badge" role="status">CONNECTING</strong>
+        <div id="freshness">Connecting to Cloudflare R2 edge feed…</div>
+      </div>
+      <div>
+        <button id="pause" class="btn" type="button">Pause live feed</button>
+      </div>
+    </div>
+    <div class="screen">
+      <img id="game" alt="Live 320x200 Civilization I DOSBox frame played by the autonomous pure-vision bot" hidden>
+      <div id="empty" class="placeholder">
+        Waiting for the next live frame from the server bot…<br>
+        <small>Frames are pushed from the DOSBox worker to Cloudflare R2 every 3 seconds so public viewers never load the game server.</small>
+      </div>
+    </div>
+    <div class="live-meta">
+      <div><span>Perception</span><strong>100% Pure Vision</strong></div>
+      <div><span>Strategy</span><strong id="profile">Science First</strong></div>
+      <div><span>Reported Turns</span><strong id="turn">—</strong></div>
+      <div><span>Game Year</span><strong id="year">—</strong></div>
+    </div>
+  </section>
+  <p class="caption">
+    Live 3-second snapshots served globally from Cloudflare Pages + R2. Pausing stops your browser's refresh loop only; the bot keeps playing.
+  </p>
+
+  <section id="results">
+    <h2>Verified Automated Spaceship Victories</h2>
+    <p>
+      Playing strictly from raw 320×200 RGB frames (verified by automated boundary tests forbidding RAM imports inside
+      <code>civ_env/</code>, <code>civ_world/</code>, and <code>civ_strategy/</code>), the agent achieved back-to-back
+      verified <strong>Chieftain Spaceship Victories</strong>—assembling <em>R.S.S. Caesar</em>, clicking <strong>LAUNCH</strong>,
+      and landing on Alpha Centauri in <strong>1939 AD</strong> and <strong>1940 AD</strong>.
+    </p>
+
+    <div class="gallery">
+      <figure>
+        <img src="images/spaceship_launched_hud.png" alt="R.S.S. Caesar HUD showing 10,000 population, 100% support, 100% energy, 100% fuel, and Launched!">
+        <figcaption><strong>R.S.S. Caesar assembled &amp; launched:</strong> 10,000 colonists, 100% Support, 100% Energy, 100% Fuel, 5,800 tons.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/spaceship_launched_live.png" alt="Romans LAUNCH space ship! Estimate arrival in 1959.">
+        <figcaption><strong>Live launch confirmation banner</strong> captured directly from DOSBox after clicking the exact LAUNCH button box.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/victory_alpha_centauri_cutscene.png" alt="1991 Civilization I Alpha Centauri victory cutscene">
+        <figcaption><strong>Alpha Centauri arrival cutscene</strong> automatically classified as <code>spaceship_victory</code>.</figcaption>
+      </figure>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Run</th>
+            <th>Mode</th>
+            <th>Outcome</th>
+            <th>Launch → Arrival</th>
+            <th>Empire at Victory</th>
+            <th>F6 Tech Parity</th>
+            <th>Perception Accuracy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>20261211T022805Z</code></td>
+            <td>1750 AD checkpoint (from Turn-0 pure-vision game)</td>
+            <td><strong>spaceship_victory</strong></td>
+            <td>1914 AD → 1940 AD (22.8 min)</td>
+            <td>5 cities, 39 pop, 0 riots, Republic</td>
+            <td><strong>51 / 51</strong> (100%)</td>
+            <td><strong>93.85%</strong></td>
+          </tr>
+          <tr>
+            <td><code>20261212T040556Z</code></td>
+            <td>Same checkpoint (final committed code)</td>
+            <td><strong>spaceship_victory</strong></td>
+            <td>1913 AD → 1939 AD (22.5 min)</td>
+            <td>5 cities, 39 pop, 0 riots, Republic</td>
+            <td><strong>52 / 52</strong> (100%)</td>
+            <td><strong>90.72%</strong></td>
+          </tr>
+          <tr>
+            <td>Turn-0 endurance runs</td>
+            <td>Fresh random Chieftain maps (550–625 turns)</td>
+            <td>Multi-module spaceships</td>
+            <td>~60–90 min</td>
+            <td>Up to 5 cities, 43 pop, 0 riots across 600 turns, 37–38 techs by 1 AD</td>
+            <td><strong>56/56 – 63/63</strong> (100%)</td>
+            <td>71–91%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <strong>Full transparency on evaluation:</strong> The playing agent never touches emulator memory.
+      A strictly separate evaluation harness (<code>civ_eval/</code>) reads DOSBox RAM read-only as an external referee
+      to score perception accuracy and detect Victory/Defeat. End-to-end Spaceship Victories were verified using a
+      Turn-350 (1750 AD) checkpoint saved from one of our own Turn-0 pure-vision games to keep Space Race iteration loops
+      around 22 minutes instead of 90+ minutes. All <strong>844 automated tests</strong> pass offline.
+    </div>
+  </section>
+
+  <section>
+    <h2>Clean Pure-Vision Architecture</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>1. <code>civ_env/</code> — Eyes &amp; Hands</h3>
+        <p>Exact 320×200 screen classification, OCR, minimap registration, F1/F6/City/Spaceship/Quiz decoders, and verified keyboard/mouse input.</p>
+      </div>
+      <div class="card">
+        <h3>2. <code>civ_world/</code> — World Belief</h3>
+        <p>Persistent, fog-of-war-safe memory of cities, population, gold, rates, technologies, and stalled production queues updated purely from pixels.</p>
+      </div>
+      <div class="card">
+        <h3>3. <code>civ_strategy/</code> — Pure-Python Planner</h3>
+        <p>Zero PIL, OCR, or DOSBox imports. Authentic 1991 <em>Civ I</em> rules only (zero <em>Civ II</em> hallucinations), unit-testable in milliseconds.</p>
+      </div>
+      <div class="card">
+        <h3>4. <code>civ_eval/</code> — Isolated Referee</h3>
+        <p>Turbo DOSBox launcher and read-only RAM oracle strictly outside the agent for ground-truth perception grading and automated outcome detection.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="bugs">
+    <h2>A Museum of 320×200 Bugs</h2>
+    <p>
+      Almost every obstacle between our bot and Alpha Centauri had nothing to do with “deep AI reasoning”—they were
+      concrete perception, timing, palette, and state-machine edge cases hiding inside 1991 pixels:
+    </p>
+    <div class="bugs">
+      <div class="bug">
+        <div class="bug-num">BUG 01 · 1 PIXEL OF OVERLAP</div>
+        <h3>The 7-Pixel Font Collision</h3>
+        <p>Once an empire knows 40+ technologies, the F6 Science Report quietly packs rows at a <strong>7px pitch</strong> while our OCR read <strong>8px</strong> strips—causing adjacent same-colored rows to collide and dropping 13 of 52 techs. Cropping 7px strips restored <strong>52/52 (100%)</strong> exact reads.</p>
+      </div>
+      <div class="bug">
+        <div class="bug-num">BUG 02 · PALETTE TRAP</div>
+        <h3>Not Black—Dark Navy <code>(0, 0, 48)</code></h3>
+        <p>The Spaceship screen loads <code>sp256.pal</code>, where dialog text looks black to human eyes but is actually dark navy <code>(0, 0, 48)</code>. Exact-pixel black matching missed every subpart picker until we inspected the raw palette.</p>
+      </div>
+      <div class="bug">
+        <div class="bug-num">BUG 03 · TIMING RACE</div>
+        <h3>The 0.4-Second Draw Delay</h3>
+        <p>With 10+ Structural girders built, 1991 <em>Civ I</em> takes ~0.4s to finish animating the ship before popping the <code>Type?</code> dialog. Closing too fast accidentally pressed Space right onto the newly popped dialog.</p>
+      </div>
+      <div class="bug">
+        <div class="bug-num">BUG 04 · GOVERNMENT HEADER</div>
+        <h3>The Ambiguous “President”</h3>
+        <p>Both Republic and Democracy title your leader <em>President Caesar</em>. Reading only that line hid Republic→Democracy transitions—and once fixed, Democracy triggered repeated Senate collapses into Anarchy. Staying in Republic kept 0 riots and identical +1 trade/tile.</p>
+      </div>
+      <div class="bug">
+        <div class="bug-num">BUG 05 · SUBSTRING BUG</div>
+        <h3>“Building” Is Not “Built”</h3>
+        <p>Matching <code>"apollo program"</code> + <code>"build"</code> caused <em>“Romans have started building Apollo Program”</em> to falsely mark Apollo complete, trapping cities in a loop while sitting on 1,200+ gold.</p>
+      </div>
+      <div class="bug">
+        <div class="bug-num">BUG 06 · GHOST STARSHIP</div>
+        <h3>100% Success, <code>00,000</code> Colonists</h3>
+        <p>After losing a capital mid-Space-Race (which wipes the ship), the bot rebuilt a 6,100-ton ship with 100% Support/Fuel/Energy and 100% Success—with no LAUNCH button because it remembered an old Habitation module and left <code>Population: 00,000</code>.</p>
+      </div>
+    </div>
+
+    <div class="gallery" style="margin-top:20px;">
+      <figure>
+        <img src="images/f6_52techs.png" alt="52-tech late-game Science Report packed at 7px row pitch">
+        <figcaption><strong>52-tech F6 Science Report:</strong> packed at 7 pixels per row—now decoded at 52/52 (100%) accuracy with zero RAM reads.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="lessons">
+    <h2>What This Taught Me About AI-Assisted Engineering</h2>
+    <ul>
+      <li><strong>Complexity grows faster than intelligence unless a human sets boundaries.</strong> Pausing our local LLM, deleting dead scripts, and locking down a 1-page <code>CHARTER.md</code> with automated boundary tests broke months of plateau.</li>
+      <li><strong>Reliable plumbing beats heavier “brains” on 500-turn loops.</strong> A deterministic, inspectable planner paired with verified vision outperformed an LLM and let us reproduce every failure offline in milliseconds.</li>
+      <li><strong>Feedback-loop latency is everything.</strong> Turbo DOSBox, mid-game checkpoints, and saving every failure screenshot as one of <strong>844 unit tests</strong> turned guesswork into surgical engineering.</li>
+      <li><strong>When code becomes abundant, architectural judgment becomes scarce.</strong> AI agents (Codex and Antigravity) wrote thousands of lines of code and diagnosed pixel bugs tirelessly—but progress hinged on human product direction, pruning, and honest evaluation harnesses.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Built by David Freer · Co-engineered with AI coding agents</span>
+    <span><a href="https://github.com/mrfreer/CivAutoPlayer" target="_blank" rel="noopener">github.com/mrfreer/CivAutoPlayer</a></span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  // Set to your public Cloudflare R2 bucket URL (e.g. "https://pub-xxxx.r2.dev") once deployed
+  const R2_BASE = "https://pub-78ad976e3a874fb78697793d381bdfc7.r2.dev";
+  const state = document.getElementById("state");
+  const fresh = document.getElementById("freshness");
+  const img = document.getElementById("game");
+  const empty = document.getElementById("empty");
+  const btn = document.getElementById("pause");
+  const turnEl = document.getElementById("turn");
+  const yearEl = document.getElementById("year");
+  const profileEl = document.getElementById("profile");
+  let paused = false, timer = null, gen = 0;
+
+  function setWaiting(msg) {
+    state.textContent = "STANDBY";
+    state.className = "live-badge";
+    fresh.textContent = msg;
+    img.hidden = true;
+    empty.hidden = false;
+    turnEl.textContent = "—";
+    yearEl.textContent = "—";
+  }
+
+  function formatYear(y) {
+    if (typeof y === "number" && Number.isFinite(y)) {
+      return `${Math.abs(y)} ${y < 0 ? "BC" : "AD"}`;
+    }
+    return y ?? "—";
+  }
+
+  async function poll() {
+    clearTimeout(timer);
+    if (paused || document.hidden) return;
+    if (!R2_BASE || R2_BASE.includes("__R2_PUBLIC_URL__")) {
+      setWaiting("Live R2 feed not configured yet — explore the verified victory captures below.");
+      return;
+    }
+    const token = ++gen;
+    try {
+      const resp = await fetch(`${R2_BASE}/live.json?t=${Math.floor(Date.now() / 3000)}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!resp.ok) throw new Error("live fetch failed");
+      const data = await resp.json();
+      if (token !== gen || paused || document.hidden) return;
+      if (!data.available || !data.image_b64) {
+        setWaiting(data.message || "The bot is between games or offline. Retrying automatically.");
+        return;
+      }
+      const capturedMs = Number(data.captured_at) * 1000;
+      if (!Number.isFinite(capturedMs) || Date.now() - capturedMs > 30000) {
+        setWaiting("Waiting for a fresh frame from the server bot…");
+        return;
+      }
+      img.onload = () => {
+        if (token !== gen || paused || document.hidden) return;
+        img.hidden = false;
+        empty.hidden = true;
+        state.textContent = "LIVE · 3 SECOND SNAPSHOTS";
+        state.className = "live-badge live";
+        fresh.textContent = "Captured " + new Date(capturedMs).toLocaleTimeString();
+        profileEl.textContent = data.profile || "Science First";
+        turnEl.textContent = data.progress?.turns ?? "—";
+        yearEl.textContent = formatYear(data.progress?.year);
+      };
+      img.onerror = () => {
+        if (token === gen && !paused) setWaiting("Next frame on its way…");
+      };
+      img.src = `data:image/png;base64,${data.image_b64}`;
+    } catch {
+      if (token === gen && !paused) setWaiting("Feed temporarily unavailable. Retrying automatically…");
+    } finally {
+      if (!paused && !document.hidden) timer = setTimeout(poll, 3000);
+    }
+  }
+
+  btn.addEventListener("click", () => {
+    paused = !paused;
+    gen++;
+    clearTimeout(timer);
+    btn.textContent = paused ? "Resume live feed" : "Pause live feed";
+    if (paused) {
+      state.textContent = "FEED PAUSED";
+      state.className = "live-badge";
+      fresh.textContent = "Paused in your browser; the server bot keeps playing.";
+    } else {
+      poll();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    gen++;
+    clearTimeout(timer);
+    if (!document.hidden && !paused) poll();
+  });
+  poll();
+})();
+</script>
+</body>
+</html>
